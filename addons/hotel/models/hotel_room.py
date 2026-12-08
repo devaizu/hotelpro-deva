@@ -1,4 +1,5 @@
 from odoo import fields, models
+from odoo.exceptions import AccessError
 
 
 class HotelRoom(models.Model):
@@ -45,3 +46,20 @@ class HotelRoom(models.Model):
             'Nomor kamar harus unik.',
         ),
     ]
+
+    def write(self, vals):
+        # Pembatasan field untuk grup Housekeeping (dokumen 02,
+        # matriks hotel.room): hanya boleh mengubah status kebersihan.
+        # Dicek di model, bukan di view, supaya panggilan API ikut terkunci.
+        user = self.env.user
+        is_housekeeping_only = (
+            user.has_group('hotel.group_housekeeping')
+            and not user.has_group('hotel.group_reception')
+        )
+        if is_housekeeping_only:
+            forbidden = set(vals) - {'housekeeping_status'}
+            if forbidden:
+                raise AccessError(
+                    'Housekeeping hanya boleh mengubah status kebersihan '
+                    'kamar.')
+        return super().write(vals)
