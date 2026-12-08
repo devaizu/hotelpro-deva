@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_hotel_reservation_form" model="ir.ui.view">
+        <field name="name">hotel.reservation.form</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <form string="Reservasi">
+                <header>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="pending,confirmed,check_in,checked_out"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Tamu">
+                            <field name="partner_id"/>
+                            <field name="adults"/>
+                            <field name="children"/>
+                        </group>
+                        <group string="Kamar dan Tarif">
+                            <field name="room_type_id"/>
+                            <field name="rate_plan_id"
+                                   domain="[('room_type_id', '=', room_type_id)]"/>
+                            <field name="room_id"
+                                   domain="[('room_type_id', '=', room_type_id),
+                                            ('room_status', 'not in', ['maintenance', 'blocked'])]"/>
+                            <field name="check_in"/>
+                            <field name="check_out"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="total_amount"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Rincian Malam">
+                            <field name="night_ids" readonly="1">
+                                <list>
+                                    <field name="date"/>
+                                    <field name="rate"/>
+                                    <field name="rate_source"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_hotel_reservation_list" model="ir.ui.view">
+        <field name="name">hotel.reservation.list</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <list string="Reservasi"
+                  decoration-info="state == 'pending'"
+                  decoration-success="state in ('check_in', 'checked_out')"
+                  decoration-muted="state in ('cancelled', 'no_show')">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="room_type_id"/>
+                <field name="check_in"/>
+                <field name="check_out"/>
+                <field name="total_amount"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'pending'"
+                       decoration-success="state in ('confirmed', 'check_in', 'checked_out')"
+                       decoration-danger="state in ('cancelled', 'no_show')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_hotel_reservation_calendar" model="ir.ui.view">
+        <field name="name">hotel.reservation.calendar</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <calendar string="Reservasi" date_start="check_in" date_stop="check_out"
+                      color="room_type_id" mode="month">
+                <field name="partner_id"/>
+                <field name="room_type_id"/>
+                <field name="state"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="action_hotel_reservation" model="ir.actions.act_window">
+        <field name="name">Reservasi</field>
+        <field name="res_model">hotel.reservation</field>
+        <field name="view_mode">list,form,calendar</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Buat reservasi pertama</p>
+            <p>Tamu memesan tipe kamar; kamar fisik ditetapkan paling lambat saat check-in.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_operations" name="Operasional"
+              parent="menu_hotel_root" sequence="20"/>
+    <menuitem id="menu_hotel_reservation" name="Reservasi"
+              parent="menu_hotel_operations" action="action_hotel_reservation" sequence="10"/>
+</odoo>

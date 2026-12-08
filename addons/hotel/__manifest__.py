@@ -21,6 +21,7 @@ Fase berikutnya: reservasi, siklus status, invoice & pajak.
         'views/hotel_room_type_views.xml',
         'views/hotel_room_views.xml',
         'views/hotel_rate_plan_views.xml',
+        'views/hotel_reservation_views.xml',
     ],
     'application': True,
     'installable': True,

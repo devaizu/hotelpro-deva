@@ -1,0 +1,260 @@
+from datetime import timedelta
+
+from odoo import api, fields, models
+from odoo.exceptions import ValidationError
+
+
+class HotelReservation(models.Model):
+    _name = 'hotel.reservation'
+    _description = 'Reservasi Kamar'
+    _inherit = ['hotel.currency.mixin']
+    _order = 'check_in desc, id desc'
+
+    name = fields.Char(
+        string='Nomor Reservasi',
+        required=True,
+        copy=False,
+        readonly=True,
+        default=lambda self: self.env['ir.sequence'].next_by_code('hotel.reservation'),
+    )
+    partner_id = fields.Many2one(
+        'res.partner', string='Tamu', required=True, ondelete='restrict')
+    room_type_id = fields.Many2one(
+        'hotel.room.type', string='Tipe Kamar', required=True, ondelete='restrict')
+    rate_plan_id = fields.Many2one(
+        'hotel.rate.plan', string='Rate Plan', required=True, ondelete='restrict')
+    room_id = fields.Many2one(
+        'hotel.room', string='Kamar Fisik', ondelete='restrict',
+        help='Boleh kosong sampai check-in. Wajib sudah ditetapkan '
+             'paling lambat saat check-in.')
+    check_in = fields.Date(string='Check-in', required=True)
+    check_out = fields.Date(string='Check-out', required=True)
+    adults = fields.Integer(string='Dewasa', required=True, default=1)
+    children = fields.Integer(string='Anak', default=0)
+    state = fields.Selection(
+        selection=[
+            ('pending', 'Pending'),
+            ('confirmed', 'Confirmed'),
+            ('check_in', 'Check-in'),
+            ('checked_out', 'Check-out'),
+            ('cancelled', 'Dibatalkan'),
+            ('no_show', 'No-show'),
+        ],
+        string='Status',
+        required=True,
+        default='pending',
+        copy=False,
+    )
+    night_ids = fields.One2many(
+        'hotel.reservation.night', 'reservation_id', string='Rincian Malam')
+    total_amount = fields.Monetary(
+        string='Total', compute='_compute_total_amount', store=True)
+
+    # ---------------------------------------------------------------
+    # Hitungan tarif
+    # ---------------------------------------------------------------
+
+    def _get_night_rate(self, night_date):
+        """Tarif satu malam + asalnya. Urutan: override > musim prioritas
+        tertinggi > tarif dasar rate plan (aturan R3-R5)."""
+        self.ensure_one()
+        override = self.env['hotel.rate.override'].search([
+            ('rate_plan_id', '=', self.rate_plan_id.id),
+            ('date', '=', night_date),
+        ], limit=1)
+        if override:
+            return override.fixed_rate, 'override'
+        seasons = self.rate_plan_id.season_ids.filtered(
+            lambda s: s.matches_day(night_date)
+        ).sorted('priority', reverse=True)
+        if seasons:
+            season = seasons[0]
+            if season.adjustment_type == 'fixed':
+                return season.fixed_rate, 'season'
+            rate = self.rate_plan_id.base_rate * (1 + season.percent_value / 100.0)
+            return self.currency_id.round(rate), 'season'
+        return self.rate_plan_id.base_rate, 'base'
+
+    def _extra_guests(self):
+        """Jumlah tamu di atas kapasitas bawaan: (dewasa, anak).
+
+        Kapasitas bawaan diisi dewasa lebih dulu, sisanya anak; kelebihan
+        setelah itu dihitung sebagai tamu tambahan (aturan R7).
+        """
+        self.ensure_one()
+        base = self.room_type_id.base_occupancy
+        extra_total = max(0, (self.adults + self.children) - base)
+        extra_adults = min(extra_total, max(0, self.adults - base))
+        extra_children = extra_total - extra_adults
+        return extra_adults, extra_children
+
+    @api.depends('night_ids', 'night_ids.rate', 'adults', 'children',
+                 'room_type_id.base_occupancy',
+                 'room_type_id.extra_adult_charge',
+                 'room_type_id.extra_child_charge')
+    def _compute_total_amount(self):
+        for reservation in self:
+            nights_total = sum(reservation.night_ids.mapped('rate'))
+            extra_adults, extra_children = reservation._extra_guests()
+            extra_per_night = (
+                extra_adults * reservation.room_type_id.extra_adult_charge
+                + extra_children * reservation.room_type_id.extra_child_charge
+            )
+            reservation.total_amount = reservation.currency_id.round(
+                nights_total + extra_per_night * len(reservation.night_ids))
+
+    # ---------------------------------------------------------------
+    # Sinkronisasi baris malam
+    # ---------------------------------------------------------------
+
+    def _sync_nights(self):
+        """Samakan baris malam dengan rentang tanggal.
+
+        Malam = tanggal check-in s/d sehari sebelum check-out (R1-R2).
+        Baris yang sudah ada dipertahankan tarifnya (R5); hanya baris
+        di luar rentang yang dihapus dan tanggal baru yang dibuat.
+        """
+        Night = self.env['hotel.reservation.night'].sudo()
+        for reservation in self:
+            if not (reservation.check_in and reservation.check_out):
+                continue
+            expected = []
+            day = reservation.check_in
+            while day < reservation.check_out:
+                expected.append(day)
+                day += timedelta(days=1)
+            existing = {night.date: night for night in reservation.night_ids}
+            expected_set = set(expected)
+            reservation.night_ids.filtered(
+                lambda n: n.date not in expected_set
+            ).sudo().unlink()
+            for day in expected:
+                if day not in existing:
+                    rate, source = reservation._get_night_rate(day)
+                    Night.create({
+                        'reservation_id': reservation.id,
+                        'date': day,
+                        'rate': rate,
+                        'rate_source': source,
+                    })
+
+    def _recompute_all_night_rates(self):
+        """Hitung ulang tarif SEMUA malam — hanya saat tipe kamar atau
+        rate plan diganti (aturan R5)."""
+        for reservation in self:
+            for night in reservation.night_ids:
+                rate, source = reservation._get_night_rate(night.date)
+                night.sudo().write({'rate': rate, 'rate_source': source})
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            # Rate plan default terisi otomatis dari tipe kamar
+            if not vals.get('rate_plan_id') and vals.get('room_type_id'):
+                default_plan = self.env['hotel.rate.plan'].search([
+                    ('room_type_id', '=', vals['room_type_id']),
+                    ('is_default', '=', True),
+                ], limit=1)
+                vals['rate_plan_id'] = default_plan.id
+        reservations = super().create(vals_list)
+        reservations._sync_nights()
+        return reservations
+
+    def write(self, vals):
+        res = super().write(vals)
+        sync_fields = {'check_in', 'check_out', 'room_type_id', 'rate_plan_id'}
+        if sync_fields & set(vals):
+            for reservation in self:
+                reservation._sync_nights()
+            if {'room_type_id', 'rate_plan_id'} & set(vals):
+                for reservation in self:
+                    reservation._recompute_all_night_rates()
+        return res
+
+    def unlink(self):
+        # Aturan R22: reservasi tidak boleh dihapus; gunakan Batal/No-show.
+        raise ValidationError(
+            'Reservasi tidak boleh dihapus. Gunakan aksi Batal atau No-show.')
+
+    # ---------------------------------------------------------------
+    # Constraint: aturan yang dicek database (Kelompok 3)
+    # ---------------------------------------------------------------
+
+    @api.constrains('check_in', 'check_out')
+    def _check_dates(self):
+        for reservation in self:
+            if reservation.check_out <= reservation.check_in:
+                raise ValidationError(
+                    'Tanggal check-out harus setelah check-in '
+                    '(minimal menginap 1 malam).')
+
+    @api.constrains('adults')
+    def _check_adults(self):
+        for reservation in self:
+            if reservation.adults < 1:
+                raise ValidationError('Jumlah dewasa minimal 1 tamu.')
+
+    @api.constrains('adults', 'children', 'room_type_id')
+    def _check_capacity(self):
+        for reservation in self:
+            max_capacity = reservation.room_type_id.max_occupancy
+            total_guests = reservation.adults + reservation.children
+            if total_guests > max_capacity:
+                raise ValidationError(
+                    'Jumlah tamu melebihi kapasitas maksimal tipe kamar '
+                    '(%s tamu).' % max_capacity)
+
+    @api.constrains('rate_plan_id', 'room_type_id')
+    def _check_rate_plan_type(self):
+        for reservation in self:
+            if (reservation.rate_plan_id
+                    and reservation.rate_plan_id.room_type_id
+                    != reservation.room_type_id):
+                raise ValidationError(
+                    'Rate plan harus milik tipe kamar reservasi.')
+
+    @api.constrains('room_id', 'room_type_id')
+    def _check_room(self):
+        for reservation in self:
+            room = reservation.room_id
+            if not room:
+                continue
+            if room.room_type_id != reservation.room_type_id:
+                raise ValidationError(
+                    'Kamar fisik yang dipilih harus milik tipe kamar reservasi.')
+            if room.room_status in ('maintenance', 'blocked'):
+                raise ValidationError(
+                    'Kamar dalam perbaikan atau diblokir tidak boleh dijual.')
+
+
+class HotelReservationNight(models.Model):
+    _name = 'hotel.reservation.night'
+    _description = 'Malam Reservasi'
+    _inherit = ['hotel.currency.mixin']
+    _order = 'date'
+
+    reservation_id = fields.Many2one(
+        'hotel.reservation', string='Reservasi',
+        required=True, ondelete='restrict')
+    date = fields.Date(string='Tanggal Malam', required=True)
+    rate = fields.Monetary(string='Tarif Malam', required=True)
+    rate_source = fields.Selection(
+        selection=[
+            ('override', 'Override'),
+            ('season', 'Musim'),
+            ('base', 'Tarif Dasar'),
+        ],
+        string='Asal Tarif',
+        required=True,
+        default='base',
+        help='Dari mana tarif malam ini berasal — untuk menjelaskan '
+             'rincian harga ke tamu.',
+    )
+
+    _sql_constraints = [
+        (
+            'date_uniq_per_reservation',
+            'unique(reservation_id, date)',
+            'Sudah ada baris malam untuk tanggal ini pada reservasi tersebut.',
+        ),
+    ]
