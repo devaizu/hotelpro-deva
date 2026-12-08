@@ -25,4 +25,7 @@ Fase berikutnya: reservasi, siklus status, invoice & pajak.
     ],
     'application': True,
     'installable': True,
+    'demo': [
+        'data/hotel_demo.xml',
+    ],
 }

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Data contoh sesuai LIK-01: minimal 2 tipe kamar, 4 kamar,
+         1 rate plan dengan musim akhir pekan. Hanya termuat pada
+         database yang mengaktifkan demo data. -->
+
+    <!-- Mata uang perusahaan: Rupiah -->
+    <record id="base.main_company" model="res.company">
+        <field name="currency_id" ref="base.IDR"/>
+    </record>
+
+    <!-- Tipe kamar -->
+    <record id="room_type_superior" model="hotel.room.type">
+        <field name="name">Superior</field>
+        <field name="code">SUP</field>
+        <field name="base_occupancy">2</field>
+        <field name="max_occupancy">2</field>
+        <field name="base_rate">450000</field>
+        <field name="extra_adult_charge">100000</field>
+        <field name="extra_child_charge">50000</field>
+    </record>
+
+    <record id="room_type_deluxe" model="hotel.room.type">
+        <field name="name">Deluxe</field>
+        <field name="code">DLX</field>
+        <field name="base_occupancy">2</field>
+        <field name="max_occupancy">4</field>
+        <field name="base_rate">600000</field>
+        <field name="extra_adult_charge">150000</field>
+        <field name="extra_child_charge">75000</field>
+    </record>
+
+    <!-- Rate plan -->
+    <record id="rate_plan_room_only" model="hotel.rate.plan">
+        <field name="name">Room Only</field>
+        <field name="room_type_id" ref="room_type_deluxe"/>
+        <field name="meal_package">none</field>
+        <field name="base_rate">600000</field>
+        <field name="is_default" eval="True"/>
+    </record>
+
+    <record id="rate_plan_breakfast" model="hotel.rate.plan">
+        <field name="name">Dengan Sarapan</field>
+        <field name="room_type_id" ref="room_type_deluxe"/>
+        <field name="meal_package">breakfast</field>
+        <field name="base_rate">700000</field>
+    </record>
+
+    <record id="rate_plan_superior_only" model="hotel.rate.plan">
+        <field name="name">Room Only</field>
+        <field name="room_type_id" ref="room_type_superior"/>
+        <field name="meal_package">none</field>
+        <field name="base_rate">450000</field>
+        <field name="is_default" eval="True"/>
+    </record>
+
+    <!-- Musim tarif: akhir pekan +20% (Jumat dan Sabtu) -->
+    <record id="season_weekend" model="hotel.rate.season">
+        <field name="rate_plan_id" ref="rate_plan_room_only"/>
+        <field name="name">Akhir Pekan</field>
+        <field name="date_start" eval="time.strftime('%Y-01-01')"/>
+        <field name="date_end" eval="time.strftime('%Y-12-31')"/>
+        <field name="friday" eval="True"/>
+        <field name="saturday" eval="True"/>
+        <field name="adjustment_type">percent</field>
+        <field name="percent_value">20</field>
+        <field name="priority">10</field>
+    </record>
+
+    <!-- Override malam tahun baru -->
+    <record id="override_new_year" model="hotel.rate.override">
+        <field name="rate_plan_id" ref="rate_plan_room_only"/>
+        <field name="date" eval="time.strftime('%Y-12-31')"/>
+        <field name="fixed_rate">1200000</field>
+    </record>
+
+    <!-- Kamar fisik -->
+    <record id="room_101" model="hotel.room">
+        <field name="name">101</field>
+        <field name="floor">1</field>
+        <field name="room_type_id" ref="room_type_superior"/>
+    </record>
+
+    <record id="room_102" model="hotel.room">
+        <field name="name">102</field>
+        <field name="floor">1</field>
+        <field name="room_type_id" ref="room_type_superior"/>
+    </record>
+
+    <record id="room_201" model="hotel.room">
+        <field name="name">201</field>
+        <field name="floor">2</field>
+        <field name="room_type_id" ref="room_type_deluxe"/>
+    </record>
+
+    <record id="room_202" model="hotel.room">
+        <field name="name">202</field>
+        <field name="floor">2</field>
+        <field name="room_type_id" ref="room_type_deluxe"/>
+        <field name="housekeeping_status">dirty</field>
+    </record>
+
+    <!-- Tamu contoh -->
+    <record id="partner_budi" model="res.partner">
+        <field name="name">Budi Santoso</field>
+        <field name="phone">+62 812 3456 7890</field>
+    </record>
+
+    <record id="partner_sari" model="res.partner">
+        <field name="name">Sari Wulandari</field>
+        <field name="phone">+62 813 9876 5432</field>
+    </record>
+
+    <!-- Reservasi contoh: akhir pekan depan, 2 dewasa -->
+    <record id="reservation_budi" model="hotel.reservation">
+        <field name="partner_id" ref="partner_budi"/>
+        <field name="room_type_id" ref="room_type_deluxe"/>
+        <field name="check_in" eval="(DateTime.today() + timedelta(days=7)).strftime('%Y-%m-%d')"/>
+        <field name="check_out" eval="(DateTime.today() + timedelta(days=9)).strftime('%Y-%m-%d')"/>
+        <field name="adults">2</field>
+        <field name="state">pending</field>
+    </record>
+
+    <record id="reservation_sari" model="hotel.reservation">
+        <field name="partner_id" ref="partner_sari"/>
+        <field name="room_type_id" ref="room_type_deluxe"/>
+        <field name="rate_plan_id" ref="rate_plan_breakfast"/>
+        <field name="room_id" ref="room_201"/>
+        <field name="check_in" eval="(DateTime.today() + timedelta(days=14)).strftime('%Y-%m-%d')"/>
+        <field name="check_out" eval="(DateTime.today() + timedelta(days=16)).strftime('%Y-%m-%d')"/>
+        <field name="adults">2</field>
+        <field name="children">1</field>
+        <field name="state">confirmed</field>
+    </record>
+</odoo>
