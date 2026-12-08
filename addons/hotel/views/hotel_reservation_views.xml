@@ -8,6 +8,18 @@
                 <header>
                     <field name="state" widget="statusbar"
                            statusbar_visible="pending,confirmed,check_in,checked_out"/>
+                    <!-- Tombol hanya kenyamanan tampilan; pengecekan sesungguhnya
+                         ada di method backend (_assert_state), termasuk untuk panggilan API -->
+                    <button name="action_confirm" type="object" string="Konfirmasi"
+                            class="btn-primary" invisible="state != 'pending'"/>
+                    <button name="action_check_in" type="object" string="Check-in"
+                            class="btn-primary" invisible="state != 'confirmed'"/>
+                    <button name="action_check_out" type="object" string="Check-out"
+                            class="btn-primary" invisible="state != 'check_in'"/>
+                    <button name="action_cancel" type="object" string="Batal"
+                            invisible="state not in ('pending', 'confirmed')"/>
+                    <button name="action_no_show" type="object" string="No-show"
+                            invisible="state not in ('pending', 'confirmed')"/>
                 </header>
                 <sheet>
                     <div class="oe_title">

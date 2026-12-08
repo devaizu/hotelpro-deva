@@ -160,7 +160,18 @@ class HotelReservation(models.Model):
         reservations._sync_nights()
         return reservations
 
+    # Field yang tidak boleh berubah setelah reservasi Check-out:
+    # malamnya sudah tertagih (aturan R19/R21).
+    FROZEN_FIELDS = {'check_in', 'check_out', 'room_type_id', 'rate_plan_id'}
+
     def write(self, vals):
+        for reservation in self:
+            if reservation.state == 'checked_out' \
+                    and self.FROZEN_FIELDS & set(vals):
+                raise ValidationError(
+                    'Reservasi yang sudah Check-out tidak boleh mengubah '
+                    'tanggal, tipe kamar, atau rate plan karena malamnya '
+                    'sudah ditagihkan.')
         res = super().write(vals)
         sync_fields = {'check_in', 'check_out', 'room_type_id', 'rate_plan_id'}
         if sync_fields & set(vals):
@@ -175,6 +186,67 @@ class HotelReservation(models.Model):
         # Aturan R22: reservasi tidak boleh dihapus; gunakan Batal/No-show.
         raise ValidationError(
             'Reservasi tidak boleh dihapus. Gunakan aksi Batal atau No-show.')
+
+    # ---------------------------------------------------------------
+    # Aksi siklus status (Kelompok 4, R16-R20)
+    # ---------------------------------------------------------------
+
+    STATE_LABELS = dict([
+        ('pending', 'Pending'),
+        ('confirmed', 'Confirmed'),
+        ('check_in', 'Check-in'),
+        ('checked_out', 'Check-out'),
+        ('cancelled', 'Dibatalkan'),
+        ('no_show', 'No-show'),
+    ])
+
+    def _assert_state(self, expected_states, action_label):
+        """Pengecekan status di METHOD, bukan di tampilan (R17).
+        Panggilan lewat API sama ditolaknya dengan panggilan dari tombol."""
+        for reservation in self:
+            if reservation.state not in expected_states:
+                allowed = ' atau '.join(
+                    self.STATE_LABELS[s] for s in expected_states)
+                raise ValidationError(
+                    '%s hanya boleh dilakukan pada reservasi berstatus %s. '
+                    'Status saat ini: %s.'
+                    % (action_label, allowed, self.STATE_LABELS[reservation.state]))
+
+    def action_confirm(self):
+        """Konfirmasi: Pending -> Confirmed."""
+        self._assert_state(('pending',), 'Konfirmasi')
+        self.write({'state': 'confirmed'})
+
+    def action_check_in(self):
+        """Check-in: Confirmed -> Check-in. Kamar fisik wajib sudah
+        ditetapkan (R18)."""
+        for reservation in self:
+            reservation._assert_state(('confirmed',), 'Check-in')
+            if not reservation.room_id:
+                raise ValidationError(
+                    'Kamar fisik wajib ditetapkan sebelum check-in.')
+        self.write({'state': 'check_in'})
+        self.mapped('room_id').write({
+            'room_status': 'occupied',
+        })
+
+    def action_check_out(self):
+        """Check-out: Check-in -> Check-out. Kamar menjadi Kotor (R19)."""
+        self._assert_state(('check_in',), 'Check-out')
+        self.write({'state': 'checked_out'})
+        self.mapped('room_id').write({
+            'housekeeping_status': 'dirty',
+        })
+
+    def action_cancel(self):
+        """Batal: hanya dari Pending atau Confirmed, sebelum check-in."""
+        self._assert_state(('pending', 'confirmed'), 'Pembatalan')
+        self.write({'state': 'cancelled'})
+
+    def action_no_show(self):
+        """No-show: hanya dari Pending atau Confirmed."""
+        self._assert_state(('pending', 'confirmed'), 'No-show')
+        self.write({'state': 'no_show'})
 
     # ---------------------------------------------------------------
     # Constraint: aturan yang dicek database (Kelompok 3)
