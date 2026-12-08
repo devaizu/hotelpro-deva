@@ -14,3 +14,9 @@ access_hotel_rate_season_account,hotel.rate.season akuntansi,model_hotel_rate_se
 access_hotel_rate_override_reception,hotel.rate.override resepsionis,model_hotel_rate_override,hotel.group_reception,1,0,0,0
 access_hotel_rate_override_manager,hotel.rate.override manajer,model_hotel_rate_override,hotel.group_manager,1,1,1,1
 access_hotel_rate_override_account,hotel.rate.override akuntansi,model_hotel_rate_override,hotel.group_account,1,0,0,0
+access_hotel_reservation_reception,hotel.reservation resepsionis,model_hotel_reservation,hotel.group_reception,1,1,1,0
+access_hotel_reservation_manager,hotel.reservation manajer,model_hotel_reservation,hotel.group_manager,1,1,1,1
+access_hotel_reservation_account,hotel.reservation akuntansi,model_hotel_reservation,hotel.group_account,1,0,0,0
+access_hotel_reservation_night_reception,hotel.reservation.night resepsionis,model_hotel_reservation_night,hotel.group_reception,1,0,0,0
+access_hotel_reservation_night_manager,hotel.reservation.night manajer,model_hotel_reservation_night,hotel.group_manager,1,0,0,0
+access_hotel_reservation_night_account,hotel.reservation.night akuntansi,model_hotel_reservation_night,hotel.group_account,1,0,0,0

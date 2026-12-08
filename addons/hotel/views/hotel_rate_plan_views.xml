@@ -5,6 +5,13 @@
         <field name="model">hotel.rate.plan</field>
         <field name="arch" type="xml">
             <form string="Rate Plan">
+                <header>
+                    <!-- Salin struktur harga rate plan ini (musim + override
+                         ikut) untuk tipe kamar / paket makan lain -->
+                    <button name="action_copy_as_new" type="object"
+                            string="Copy sebagai Rate Plan Baru"
+                            class="btn-secondary" icon="fa-copy"/>
+                </header>
                 <sheet>
                     <group>
                         <group>

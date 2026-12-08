@@ -49,3 +49,40 @@ class HotelRatePlan(models.Model):
                     'Hanya boleh satu rate plan default per tipe kamar. '
                     'Matikan penanda default di rate plan lain terlebih dahulu.'
                 )
+
+    # ---------------------------------------------------------------
+    # Copy sebagai rate plan baru
+    # ---------------------------------------------------------------
+
+    def copy(self, default=None):
+        """Salin rate plan beserta seluruh musim dan override-nya.
+
+        Salinan selalu non-default dan dinamai '(Salinan)' supaya
+        constraint satu-default-per-tipe tidak terpicu. Pemakaian:
+        salin BAR RO lalu ganti tipe kamarnya (mis. SPD -> DLD) atau
+        paket makannya (Room Only -> Dengan Sarapan).
+        """
+        self.ensure_one()
+        default = dict(default or {})
+        default.setdefault('name', '%s (Salinan)' % self.name)
+        default.setdefault('is_default', False)
+        new_plan = super().copy(default)
+        for season in self.season_ids:
+            season.copy({'rate_plan_id': new_plan.id})
+        for override in self.override_ids:
+            override.copy({'rate_plan_id': new_plan.id})
+        return new_plan
+
+    def action_copy_as_new(self):
+        """Tombol 'Copy sebagai Rate Plan Baru': buat salinan lalu buka
+        dalam mode edit untuk diganti tipe kamar / paket makannya."""
+        self.ensure_one()
+        new_plan = self.copy()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Rate Plan (Salinan)',
+            'res_model': 'hotel.rate.plan',
+            'res_id': new_plan.id,
+            'view_mode': 'form',
+            'target': 'current',
+        }
