@@ -1,0 +1,3 @@
+from . import test_hotel_room_type
+from . import test_hotel_room
+from . import test_hotel_rate_plan

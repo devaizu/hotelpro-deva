@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="module_category_hotel" model="ir.module.category">
+        <field name="name">Hotel</field>
+        <field name="description">Hak akses modul HotelPro</field>
+        <field name="sequence">25</field>
+    </record>
+
+    <record id="group_housekeeping" model="res.groups">
+        <field name="name">Housekeeping</field>
+        <field name="category_id" ref="module_category_hotel"/>
+        <field name="comment">Hanya dapat mengubah status kebersihan kamar.</field>
+    </record>
+
+    <record id="group_reception" model="res.groups">
+        <field name="name">Resepsionis</field>
+        <field name="category_id" ref="module_category_hotel"/>
+        <field name="implied_ids" eval="[(4, ref('group_housekeeping'))]"/>
+        <field name="comment">Mengelola reservasi dan operasional check-in/out.
+            Tidak boleh mengubah tarif.</field>
+    </record>
+
+    <record id="group_manager" model="res.groups">
+        <field name="name">Manajer Hotel</field>
+        <field name="category_id" ref="module_category_hotel"/>
+        <field name="implied_ids" eval="[(4, ref('group_reception'))]"/>
+        <field name="comment">Akses penuh: konfigurasi kamar, tarif, dan reservasi.</field>
+        <field name="users" eval="[(4, ref('base.user_admin'))]"/>
+    </record>
+
+    <record id="group_account" model="res.groups">
+        <field name="name">Akuntansi Hotel</field>
+        <field name="category_id" ref="module_category_hotel"/>
+        <field name="comment">Hanya membaca data untuk keperluan penagihan.</field>
+    </record>
+</odoo>

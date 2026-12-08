@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_hotel_room_type_form" model="ir.ui.view">
+        <field name="name">hotel.room.type.form</field>
+        <field name="model">hotel.room.type</field>
+        <field name="arch" type="xml">
+            <form string="Tipe Kamar">
+                <sheet>
+                    <group>
+                        <group string="Identitas">
+                            <field name="name"/>
+                            <field name="code"/>
+                        </group>
+                        <group string="Kapasitas dan Tarif">
+                            <field name="base_occupancy"/>
+                            <field name="max_occupancy"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="base_rate"/>
+                            <field name="extra_adult_charge"/>
+                            <field name="extra_child_charge"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Kamar Fisik">
+                            <field name="room_ids">
+                                <list editable="bottom">
+                                    <field name="name"/>
+                                    <field name="floor"/>
+                                    <field name="room_status"/>
+                                    <field name="housekeeping_status"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Rate Plan">
+                            <field name="rate_plan_ids">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="meal_package"/>
+                                    <field name="base_rate"/>
+                                    <field name="is_default"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_hotel_room_type_list" model="ir.ui.view">
+        <field name="name">hotel.room.type.list</field>
+        <field name="model">hotel.room.type</field>
+        <field name="arch" type="xml">
+            <list string="Tipe Kamar">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="base_occupancy"/>
+                <field name="max_occupancy"/>
+                <field name="base_rate"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_hotel_room_type" model="ir.actions.act_window">
+        <field name="name">Tipe Kamar</field>
+        <field name="res_model">hotel.room.type</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Buat tipe kamar pertama</p>
+            <p>Tamu memesan tipe kamar, bukan nomor kamar.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_root" name="Hotel" sequence="10"/>
+    <menuitem id="menu_hotel_master" name="Master Data" parent="menu_hotel_root" sequence="10"/>
+    <menuitem id="menu_hotel_room_type" name="Tipe Kamar"
+              parent="menu_hotel_master" action="action_hotel_room_type" sequence="10"/>
+</odoo>

@@ -1,0 +1,27 @@
+{
+    'name': 'Hotel',
+    'version': '18.0.1.0.0',
+    'category': 'Hotel',
+    'summary': 'Manajemen hotel: tipe kamar, kamar, tarif, dan reservasi',
+    'description': """
+Modul HotelPro — Hotel Jago Yogyakarta
+======================================
+Fase 1-2:
+- Tipe kamar dan kamar fisik
+- Rate plan, musim tarif, override per tanggal
+Fase berikutnya: reservasi, siklus status, invoice & pajak.
+""",
+    'author': 'HotelPro',
+    'license': 'LGPL-3',
+    'depends': ['base', 'contacts', 'mail'],
+    'data': [
+        'security/hotel_security.xml',
+        'security/ir.model.access.csv',
+        'data/ir_sequence.xml',
+        'views/hotel_room_type_views.xml',
+        'views/hotel_room_views.xml',
+        'views/hotel_rate_plan_views.xml',
+    ],
+    'application': True,
+    'installable': True,
+}
