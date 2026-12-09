@@ -172,7 +172,11 @@ class HotelRoom(models.Model):
                 'room_type_code': room.room_type_id.code or '',
                 'room_status': room.room_status,
                 'room_status_label': status_labels.get(room.room_status),
-                'out_of_order': room.room_status in ('maintenance', 'blocked'),
+                # Baris merah selama kamar Perbaikan/Diblokir/RUSAK —
+                # kembali normal begitu statusnya diganti
+                'out_of_order': (
+                    room.room_status in ('maintenance', 'blocked')
+                    or room.housekeeping_status == 'broken'),
                 'cells': cells,
             })
         return {

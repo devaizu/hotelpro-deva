@@ -44,7 +44,7 @@ Deluxe 600.000, akhir pekan +20%, menginap Jumat–Minggu (2 malam, Jumat & Sabt
 | R12 | Kamar fisik yang dipilih harus milik tipe kamar reservasi. | constraint |
 | R13 | Rate plan harus milik tipe kamar reservasi. | constraint |
 | R14 | Satu rate plan default per tipe kamar. | constraint di hotel.rate.plan |
-| R15 | Kamar fisik berstatus Perbaikan/Diblokir tidak boleh ditetapkan ke reservasi. | constraint |
+| R15 | Kamar fisik berstatus Perbaikan/Diblokir tidak boleh ditetapkan ke reservasi. Kamar **Rusak** tidak boleh ditetapkan untuk reservasi yang check-in-nya hari ini atau sudah lewat; reservasi masa depan masih boleh (asumsi perbaikan selesai sebelum tamu datang). | constraint |
 
 ## Kelompok 4 — Siklus Status
 

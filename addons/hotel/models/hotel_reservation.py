@@ -409,8 +409,12 @@ class HotelReservation(models.Model):
         tipe yang sama, tidak Perbaikan/Diblokir, dan tidak ditetapkan
         ke reservasi pemegang stok lain yang malamnya beririsan (R30).
         Kombinasi check-out/check-in menempel tetap dianggap bebas
-        (batas <, R33). Dipakai hanya untuk memfilter dropdown —
-        penjaga sesungguhnya tetap _check_availability di backend."""
+        (batas <, R33). Kamar RUSAK tidak ditawarkan untuk reservasi
+        yang check-in-nya hari ini atau sudah lewat; reservasi masa
+        depan masih boleh (asumsi perbaikan selesai sebelum datang).
+        Dipakai hanya untuk memfilter dropdown — penjaga sesungguhnya
+        tetap _check_availability di backend."""
+        today = fields.Date.context_today(self)
         for reservation in self:
             if not (reservation.room_type_id and reservation.check_in
                     and reservation.check_out):
@@ -423,11 +427,15 @@ class HotelReservation(models.Model):
                 ('check_in', '<', reservation.check_out),
                 ('check_out', '>', reservation.check_in),
             ]).room_id
-            reservation.available_room_ids = self.env['hotel.room'].search([
+            room_domain = [
                 ('room_type_id', '=', reservation.room_type_id.id),
                 ('room_status', 'not in', ['maintenance', 'blocked']),
                 ('id', 'not in', taken_rooms.ids),
-            ])
+            ]
+            if reservation.check_in <= today:
+                room_domain.append(('housekeeping_status', '!=', 'broken'))
+            reservation.available_room_ids = self.env['hotel.room'].search(
+                room_domain)
 
     # ---------------------------------------------------------------
     # Constraint: aturan yang dicek database (Kelompok 3)
@@ -510,6 +518,13 @@ class HotelReservation(models.Model):
             if room.room_status in ('maintenance', 'blocked'):
                 raise ValidationError(
                     'Kamar dalam perbaikan atau diblokir tidak boleh dijual.')
+            if room.housekeeping_status == 'broken' \
+                    and reservation.check_in \
+                    and reservation.check_in <= fields.Date.context_today(room):
+                raise ValidationError(
+                    'Kamar %s berstatus Rusak: tidak boleh ditetapkan untuk '
+                    'reservasi yang check-in-nya hari ini atau sudah lewat. '
+                    'Reservasi masa depan masih boleh.' % room.name)
 
 
 class HotelReservationNight(models.Model):
