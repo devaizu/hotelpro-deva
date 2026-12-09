@@ -80,6 +80,7 @@
                 <field name="name"/>
                 <field name="partner_id"/>
                 <field name="room_type_id"/>
+                <field name="room_id" optional="show"/>
                 <field name="check_in"/>
                 <field name="check_out"/>
                 <field name="total_amount"/>
@@ -104,10 +105,41 @@
         </field>
     </record>
 
+    <!-- Search reservasi: filter assigned/unassigned kamar (Room Plan) -->
+    <record id="view_hotel_reservation_search" model="ir.ui.view">
+        <field name="name">hotel.reservation.search</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <search string="Reservasi">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="room_id"/>
+                <filter name="filter_assigned" string="Dengan Kamar (Assigned)"
+                        domain="[('room_id', '!=', False)]"/>
+                <filter name="filter_unassigned" string="Tanpa Kamar (Unassigned)"
+                        domain="[('room_id', '=', False)]"/>
+                <separator/>
+                <filter name="filter_inhouse" string="Sedang Menginap"
+                        domain="[('state', '=', 'check_in')]"/>
+                <filter name="filter_upcoming" string="Akan Datang"
+                        domain="[('state', 'in', ['pending', 'confirmed'])]"/>
+                <group expand="0" string="Kelompokkan">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_room" string="Kamar"
+                            context="{'group_by': 'room_id'}"/>
+                    <filter name="group_checkin_date" string="Tanggal Check-in"
+                            context="{'group_by': 'check_in'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <record id="action_hotel_reservation" model="ir.actions.act_window">
         <field name="name">Reservasi</field>
         <field name="res_model">hotel.reservation</field>
         <field name="view_mode">list,form,calendar</field>
+        <field name="search_view_id" ref="view_hotel_reservation_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Buat reservasi pertama</p>
             <p>Tamu memesan tipe kamar; kamar fisik ditetapkan paling lambat saat check-in.</p>

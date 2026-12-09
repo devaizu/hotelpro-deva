@@ -73,4 +73,89 @@
 
     <menuitem id="menu_hotel_room" name="Kamar"
               parent="menu_hotel_master" action="action_hotel_room" sequence="20"/>
+
+    <!-- Search view bersama: dipakai Room Plan dan Housekeeping -->
+    <record id="view_hotel_room_search" model="ir.ui.view">
+        <field name="name">hotel.room.search</field>
+        <field name="model">hotel.room</field>
+        <field name="arch" type="xml">
+            <search string="Kamar">
+                <field name="name"/>
+                <field name="room_type_id"/>
+                <field name="current_guest_names"/>
+                <filter name="filter_needs_cleaning" string="Perlu Dibersihkan"
+                        domain="[('housekeeping_status', 'in', ['dirty', 'cleaning', 'inspection'])]"/>
+                <filter name="filter_out_of_order" string="Perbaikan/Diblokir"
+                        domain="[('room_status', 'in', ['maintenance', 'blocked'])]"/>
+                <filter name="filter_occupied" string="Terisi Hari Ini"
+                        domain="[('current_reservation_id', '!=', False)]"/>
+                <filter name="filter_vacant" string="Kosong"
+                        domain="[('current_reservation_id', '=', False)]"/>
+                <separator/>
+                <filter name="filter_available" string="Tersedia"
+                        domain="[('room_status', '=', 'available')]"/>
+                <group expand="0" string="Kelompokkan">
+                    <filter name="group_floor" string="Lantai"
+                            context="{'group_by': 'floor'}"/>
+                    <filter name="group_room_type" string="Tipe Kamar"
+                            context="{'group_by': 'room_type_id'}"/>
+                    <filter name="group_housekeeping" string="Status Kebersihan"
+                            context="{'group_by': 'housekeeping_status'}"/>
+                    <filter name="group_room_status" string="Status Kamar"
+                            context="{'group_by': 'room_status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Room Plan: listing kamar + tamu menginap (front office) -->
+    <record id="view_hotel_room_plan_list" model="ir.ui.view">
+        <field name="name">hotel.room.plan.list</field>
+        <field name="model">hotel.room</field>
+        <field name="arch" type="xml">
+            <list string="Room Plan" decoration-danger="room_status in ('maintenance', 'blocked')"
+                  decoration-info="current_reservation_id != False">
+                <field name="name" string="Kamar"/>
+                <field name="floor"/>
+                <field name="room_type_id"/>
+                <field name="room_status"/>
+                <field name="housekeeping_status"/>
+                <field name="current_guest_names" string="Tamu Saat Ini"/>
+                <field name="current_checkout" string="Check-out"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_hotel_room_plan" model="ir.actions.act_window">
+        <field name="name">Room Plan</field>
+        <field name="res_model">hotel.room</field>
+        <field name="view_mode">list,kanban</field>
+        <field name="search_view_id" ref="view_hotel_room_search"/>
+        <field name="context">{'search_default_filter_occupied': 0}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Room Plan</p>
+            <p>Listing kamar, tamu yang sedang menginap, dan kamar yang diblokir/dalam perbaikan.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_room_plan" name="Room Plan"
+              parent="menu_hotel_operations" action="action_hotel_room_plan" sequence="20"/>
+
+    <!-- Housekeeping: kanban per status kebersihan, hanya grup Housekeeping ke atas -->
+    <record id="action_hotel_housekeeping" model="ir.actions.act_window">
+        <field name="name">Housekeeping</field>
+        <field name="res_model">hotel.room</field>
+        <field name="view_mode">kanban,list</field>
+        <field name="search_view_id" ref="view_hotel_room_search"/>
+        <field name="context">{'search_default_group_housekeeping': 1,
+                               'search_default_filter_needs_cleaning': 0}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Papan Housekeeping</p>
+            <p>Kamar dikelompokkan per status kebersihan. Kamar Kotor muncul otomatis setelah check-out.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_housekeeping" name="Housekeeping"
+              parent="menu_hotel_operations" action="action_hotel_housekeeping"
+              groups="hotel.group_housekeeping" sequence="30"/>
 </odoo>

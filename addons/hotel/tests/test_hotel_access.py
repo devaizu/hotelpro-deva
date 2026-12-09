@@ -105,16 +105,20 @@ class TestHotelAccess(TransactionCase):
         with self.assertRaises(AccessError), self.env.cr.savepoint():
             self.room.with_user(self.user_housekeeping).name = '999'
 
-    def test_housekeeping_tidak_bisa_lihat_reservasi(self):
-        self.Reservation.create({
+    def test_housekeeping_bisa_baca_reservasi_tapi_tidak_ubah(self):
+        """Room Plan menampilkan nama tamu, jadi housekeeping boleh
+        MEMBACA reservasi (read-only) — menulis tetap ditolak."""
+        res = self.Reservation.create({
             'partner_id': self.partner.id,
             'room_type_id': self.deluxe.id,
             'check_in': date(2026, 12, 11),
             'check_out': date(2026, 12, 13),
             'adults': 2,
         })
+        res_read = self.Reservation.with_user(self.user_housekeeping).browse(res.id)
+        self.assertEqual(res_read.partner_id.name, 'Tamu Akses')
         with self.assertRaises(AccessError), self.env.cr.savepoint():
-            self.Reservation.with_user(self.user_housekeeping).search([])
+            res_read.adults = 3
 
     # -----------------------------------------------------------
     # Akuntansi

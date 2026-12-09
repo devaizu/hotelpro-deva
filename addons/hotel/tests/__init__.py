@@ -9,3 +9,4 @@ from . import test_variant_a
 from . import test_variant_b
 from . import test_variant_c
 from . import test_reservation_breakdown
+from . import test_room_plan
