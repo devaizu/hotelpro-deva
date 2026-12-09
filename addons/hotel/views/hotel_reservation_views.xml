@@ -42,7 +42,14 @@
                             <field name="check_in"/>
                             <field name="check_out"/>
                             <field name="currency_id" invisible="1"/>
-                            <field name="discount_amount"/>
+                            <field name="room_subtotal"/>
+                            <div>
+                                <span>Diskon Menginap Panjang </span>
+                                <field name="discount_percent" nolabel="1" class="oe_inline"/>
+                                <span>%</span>
+                                <field name="discount_amount" nolabel="1" class="oe_inline"/>
+                            </div>
+                            <field name="extra_charge_amount"/>
                             <field name="total_amount"/>
                         </group>
                     </group>

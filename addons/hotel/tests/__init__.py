@@ -8,3 +8,4 @@ from . import test_rate_plan_copy
 from . import test_variant_a
 from . import test_variant_b
 from . import test_variant_c
+from . import test_reservation_breakdown
