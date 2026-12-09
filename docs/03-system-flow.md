@@ -17,13 +17,14 @@ Alur bisnis end-to-end, ditulis sebagai langkah bernomor. Diagram visual ada di 
 3. **Rate plan terisi otomatis** dengan default tipe kamar tersebut; resepsionis boleh mengganti.
 4. Backend membuat **baris malam** (`hotel.reservation.night`) sebanyak jumlah malam: satu baris per tanggal, dari tanggal check-in sampai sehari sebelum check-out (tanggal check-out **bukan** malam).
 5. Backend menghitung tarif tiap malam dengan urutan: **override > musim prioritas tertinggi > tarif dasar rate plan**. Tarif yang sudah tertulis tidak berubah lagi, kecuali tipe kamar/rate plan reservasi diganti.
-6. Backend menampilkan **total** = jumlah tarif semua malam + biaya tamu tambahan.
-7. Reservasi lahir dengan status **Pending**. Stok kamar dapat ditahan sementara (hold) sampai batas waktu.
+6. Backend **mengecek stok per tipe kamar per malam** — jumlah reservasi pemegang stok (Confirmed/Check-in/Check-out) tiap malam tidak boleh melebihi kamar yang bisa dijual; baris tipe kamar dikunci `SELECT … FOR UPDATE` dulu agar dua permintaan bersamaan tidak sama-sama lolos (Pertemuan 3).
+7. Backend menampilkan **total** = jumlah tarif semua malam + biaya tamu tambahan.
+8. Reservasi lahir dengan status **Pending**. Stok kamar dapat ditahan sementara (hold) sampai batas waktu.
 
 ## C. Alur Konfirmasi
 
 1. Setelah kesepakatan (mis. DP diterima), resepsionis menekan **Konfirmasi**.
-2. Backend mengecek status harus `pending`, lalu memindahkan ke **Confirmed**. Stok kamar terpakai.
+2. Backend mengecek status harus `pending`, **mengunci baris tipe kamar (`FOR UPDATE`)**, menghitung ulang stok semua malam reservasi, lalu memindahkan ke **Confirmed** hanya bila stok cukup — bila tidak, konfirmasi ditolak dengan pesan "Tipe kamar penuh …" (Pertemuan 3). Stok kamar terpakai oleh status Confirmed, Check-in, dan Check-out.
 
 ## D. Alur Check-in
 
@@ -56,3 +57,5 @@ Alur bisnis end-to-end, ditulis sebagai langkah bernomor. Diagram visual ada di 
 ## H. Pengecekan yang Berlaku di Semua Alur
 
 Setiap tombol aksi memanggil pengecekan `_assert_state((...status_sah...), '<NamaAksi>')` di backend sebelum mengubah status. Perpindahan selain daftar di `04-flowchart.md` **ditolak dengan pesan berbahasa Indonesia** — termasuk kalau dipicu lewat API Flutter.
+
+Selain status, **aksi ubah reservasi** (perpanjang tanggal, ganti tipe kamar, tetapkan kamar fisik) juga melewati pengecekan stok dan pemakaian kamar ganda di model — dengan penguncian database — sehingga overbooking tidak bisa lahir dari jalur edit maupun API (aturan R29–R36, `08-business-rules.md`).

@@ -52,7 +52,7 @@ Dilakukan oleh **Manajer** (atau developer), sekali di awal:
 
 ## 3. Skenario Uji Manual (kriteria selesai)
 
-Catat hasil uji di `docs/uji/reservasi.md`. Setiap baris "harus" bisa dibuktikan langsung di Odoo:
+Catat hasil uji di `docs/uji/reservasi.md`. Skenario anti-double-booking (ketersediaan, partisi tanggal, kamar ganda, aksi ubah) dicatat terpisah di `docs/uji/anti-double-booking.md` sesuai LIK-02. Setiap baris "harus" bisa dibuktikan langsung di Odoo:
 
 | # | Skenario | Hasil yang diharapkan |
 |---|----------|----------------------|

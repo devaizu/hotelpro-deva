@@ -51,11 +51,16 @@ flowchart TD
     F1 --> G[Total = Σ tarif malam + biaya tamu tambahan]
     F2 --> G
     F3 --> G
-    G --> H[Status: Pending]
+    G --> G2{Stok tipe kamar cukup<br/>untuk semua malam?}
+    G2 -- Tidak --> X2[Tolak: Tipe kamar penuh<br/>kunci FOR UPDATE di model]
+    X2 --> B
+    G2 -- Ya --> H[Status: Pending]
     H --> I{Konfirmasi?}
     I -- Batal --> Z1[Status: Dibatalkan, stok lepas]
     I -- No-show --> Z2[Status: No-show, stok lepas]
-    I -- Ya --> J[Status: Confirmed]
+    I -- Ya --> J2{Stok masih cukup?<br/>hitung ulang + FOR UPDATE}
+    J2 -- Tidak --> X2
+    J2 -- Ya --> J[Status: Confirmed]
     J --> K{Tamu datang check-in?}
     K -- Tidak --> Z2
     K -- Ya --> L{Kamar fisik<br/>sudah ditetapkan?}

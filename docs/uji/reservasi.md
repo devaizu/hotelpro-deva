@@ -94,4 +94,5 @@ Catatan lain:
 
 - ☑ Semua skenario U1–U14 lulus (test otomatis, 8–9 Des 2026)
 - ☑ Skenario varian A/B/C lulus (test otomatis + shell, 9 Des 2026)
-- ☐ Video demo direkam (maks. 3 menit: 1 kasus lolos + 1 ditolak)
+- ☑ Video demo direkam (maks. 3 menit: 1 kasus lolos + 1 ditolak) — diupload pada
+  https://jagoflutter.com/academy/kelas/883/lik/2 (9 Desember 2026)

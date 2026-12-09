@@ -19,9 +19,11 @@ Dokumentasi teknis untuk pengembangan sistem HotelPro — sistem manajemen hotel
 
 ## Sumber Referensi
 
-- `docs/meet01.md` — Konsep ERP, kerangka PRD, siklus kerja
-- `docs/meet02/bacaan-pertemuan-2-kamar-tarif-dan-reservasi.pdf` — Istilah hotel, siklus status, peta model
-- `docs/meet02/lik-01-spesifikasi-fitur-reservasi-dengan-varian-aturan-sendiri.pdf` — Varian aturan & kriteria disetor
+- `docs/meet/meet01.md` — Konsep ERP, kerangka PRD, siklus kerja
+- `docs/meet/meet02/` — Istilah hotel, siklus status, peta model, varian aturan (LIK-01)
+- `docs/meet/meet03/` — Anti double booking & pengujian unit (bacaan + LIK-02)
+- `docs/uji/anti-double-booking.md` — Skenario uji ketersediaan (LIK-02)
+- `docs/uji/reservasi.md` — Hasil uji fitur reservasi & varian LIK-01
 - `CLAUDE.md` — Aturan rumah project
 
 ## Prinsip Desain (tidak bisa ditawar)

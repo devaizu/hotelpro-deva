@@ -74,6 +74,21 @@ Deluxe 600.000, akhir pekan +20%, menginap Jumat–Minggu (2 malam, Jumat & Sabt
 | R27 | **B** | Anak di bawah 6 tahun **gratis** dan tidak dihitung sebagai tamu tambahan berbayar; anak 6–12 tahun dikenakan biaya tambahan anak; di atas 12 tahun diinput sebagai dewasa. Kapasitas maksimal tetap menghitung semua tamu termasuk anak gratis. |
 | R28 | **C** | Menginap 7 malam atau lebih mendapat **diskon 10% dari jumlah tarif kamar saja** — biaya tamu tamu tambahan tidak didiskon. Diskon tampil sebagai field `discount_amount` terpisah di total. |
 
+## Kelompok 7 — Ketersediaan & Anti-Double-Booking (Pertemuan 3)
+
+Aturan induk: **jumlah reservasi yang memegang stok (Confirmed, Check-in, Check-out) untuk satu tipe kamar pada satu malam tidak boleh melebihi jumlah kamar yang bisa dijual pada malam itu.**
+
+| # | Aturan |
+|---|--------|
+| R29 | Stok dihitung **per tipe kamar per malam**: satu malam satu tipe hanya boleh terjual sebanyak kamar yang bisa dijual malam itu. |
+| R30 | Satu **kamar fisik** tidak boleh ditetapkan ke dua reservasi yang malamnya beririsan. |
+| R31 | Kamar berstatus **Perbaikan/Diblokir** tidak dihitung sebagai stok yang bisa dijual (kamar yang ditutup/closure pada tanggal tertentu menyusul di fase berikutnya). |
+| R32 | Status yang **tidak memegang stok**: Dibatalkan, No-show, dan Pending yang hold-nya sudah kedaluwarsa — reservasi pada tanggal yang sama tetap boleh dibuat. |
+| R33 | Partisi tanggal terhadap reservasi pemegang stok yang sudah ada (contoh ada 10–12 Des): sepenuhnya sebelum (7–9) **boleh** · menempel di depan (8–10) **boleh** · beririsan di depan (9–11) **ditolak** · sama persis (10–12) **ditolak** · di dalam (10–11) **ditolak** · beririsan di belakang (11–13) **ditolak** · menempel di belakang (12–14) **boleh** · sepenuhnya sesudah (13–15) **boleh**. Batas kritis: perbandingan memakai **`<` bukan `<=`** — check-out pagi, check-in berikutnya siang. |
+| R34 | **Aksi ubah wajib dicek sama dengan buat baru**: memperpanjang tanggal atau mengganti tipe kamar tidak boleh melahirkan overbooking. Hanya **malam yang baru diminta** yang dicek, supaya reservasi tidak bentrok dengan dirinya sendiri. |
+| R35 | Pengecekan stok hidup di **model** dengan **penguncian database** `SELECT … FOR UPDATE` pada baris tipe kamar sebelum menghitung stok — mencegah race condition dua permintaan bersamaan untuk kamar terakhir. Pengecekan di form/onchange **tidak memadai** karena hanya server yang bisa mengunci database. |
+| R36 | Skenario varian LIK-01 ikut dicek terhadap stok — mis. varian A: perpanjangan yang membuat reservasi mencakup malam Sabtu tetap wajib minimal 2 malam **dan** tidak boleh menabrak stok malam yang ditambahkan. |
+
 ## Kesalahan AI yang Sering Muncul (daftar periksa saat review)
 
 Ketika meninjau kode (pun dari Claude), pastikan tidak ada ini:
