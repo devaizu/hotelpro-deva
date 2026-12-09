@@ -108,36 +108,6 @@
         </field>
     </record>
 
-    <!-- Room Plan: listing kamar + tamu menginap (front office) -->
-    <record id="view_hotel_room_plan_list" model="ir.ui.view">
-        <field name="name">hotel.room.plan.list</field>
-        <field name="model">hotel.room</field>
-        <field name="arch" type="xml">
-            <list string="Room Plan" decoration-danger="room_status in ('maintenance', 'blocked')"
-                  decoration-info="current_reservation_id != False">
-                <field name="name" string="Kamar"/>
-                <field name="floor"/>
-                <field name="room_type_id"/>
-                <field name="room_status"/>
-                <field name="housekeeping_status"/>
-                <field name="current_guest_names" string="Tamu Saat Ini"/>
-                <field name="current_checkout" string="Check-out"/>
-            </list>
-        </field>
-    </record>
-
-    <record id="action_hotel_room_plan" model="ir.actions.act_window">
-        <field name="name">Room Plan (Tabel)</field>
-        <field name="res_model">hotel.room</field>
-        <field name="view_mode">list,kanban</field>
-        <field name="search_view_id" ref="view_hotel_room_search"/>
-        <field name="context">{'search_default_filter_occupied': 0}</field>
-        <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">Room Plan (Tabel)</p>
-            <p>Listing kamar, tamu yang sedang menginap, dan kamar yang diblokir/dalam perbaikan.</p>
-        </field>
-    </record>
-
     <!-- Room Plan grid kamar x tanggal (view OWL kustom) -->
     <record id="action_hotel_room_plan_grid" model="ir.actions.client">
         <field name="name">Room Plan</field>
@@ -146,8 +116,6 @@
 
     <menuitem id="menu_hotel_room_plan" name="Room Plan"
               parent="menu_hotel_operations" action="action_hotel_room_plan_grid" sequence="20"/>
-    <menuitem id="menu_hotel_room_plan_list" name="Room Plan (Tabel)"
-              parent="menu_hotel_operations" action="action_hotel_room_plan" sequence="25"/>
 
     <!-- Housekeeping: kanban per status kebersihan, hanya grup Housekeeping ke atas -->
     <record id="action_hotel_housekeeping" model="ir.actions.act_window">
