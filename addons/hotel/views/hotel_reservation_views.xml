@@ -30,6 +30,7 @@
                             <field name="partner_id"/>
                             <field name="adults"/>
                             <field name="children"/>
+                            <field name="children_below_6"/>
                         </group>
                         <group string="Kamar dan Tarif">
                             <field name="room_type_id"/>

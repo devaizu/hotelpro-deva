@@ -31,6 +31,12 @@ class HotelReservation(models.Model):
     check_out = fields.Date(string='Check-out', required=True)
     adults = fields.Integer(string='Dewasa', required=True, default=1)
     children = fields.Integer(string='Anak', default=0)
+    children_below_6 = fields.Integer(
+        string='Anak di Bawah 6 Tahun',
+        default=0,
+        help='Varian B: anak di bawah 6 tahun gratis dan tidak dikenakan '
+             'biaya tambahan. Anak 6-12 tahun dikenakan biaya tambahan '
+             'anak. Di atas 12 tahun input sebagai dewasa.')
     state = fields.Selection(
         selection=[
             ('pending', 'Pending'),
@@ -76,19 +82,23 @@ class HotelReservation(models.Model):
         return self.rate_plan_id.base_rate, 'base'
 
     def _extra_guests(self):
-        """Jumlah tamu di atas kapasitas bawaan: (dewasa, anak).
+        """Jumlah tamu di atas kapasitas bawaan: (dewasa, anak berbayar).
 
-        Kapasitas bawaan diisi dewasa lebih dulu, sisanya anak; kelebihan
-        setelah itu dihitung sebagai tamu tambahan (aturan R7).
+        Varian B: anak di bawah 6 tahun gratis dan tidak dihitung sebagai
+        tamu tambahan berbayar; hanya anak 6-12 tahun yang berbayar.
+        Kapasitas bawaan diisi dewasa lebih dulu, sisanya anak 6-12;
+        kelebihan setelah itu dihitung sebagai tamu tambahan (R7).
         """
         self.ensure_one()
         base = self.room_type_id.base_occupancy
-        extra_total = max(0, (self.adults + self.children) - base)
+        paid_children = self.children - self.children_below_6
+        extra_total = max(0, (self.adults + paid_children) - base)
         extra_adults = min(extra_total, max(0, self.adults - base))
         extra_children = extra_total - extra_adults
         return extra_adults, extra_children
 
     @api.depends('night_ids', 'night_ids.rate', 'adults', 'children',
+                 'children_below_6',
                  'room_type_id.base_occupancy',
                  'room_type_id.extra_adult_charge',
                  'room_type_id.extra_child_charge')
@@ -295,6 +305,18 @@ class HotelReservation(models.Model):
                 raise ValidationError(
                     'Jumlah tamu melebihi kapasitas maksimal tipe kamar '
                     '(%s tamu).' % max_capacity)
+
+    @api.constrains('children', 'children_below_6')
+    def _check_children_ages(self):
+        """Varian B: konsistensi jumlah anak berdasarkan umur."""
+        for reservation in self:
+            if reservation.children_below_6 < 0:
+                raise ValidationError(
+                    'Jumlah anak di bawah 6 tahun tidak boleh negatif.')
+            if reservation.children_below_6 > reservation.children:
+                raise ValidationError(
+                    'Jumlah anak di bawah 6 tahun tidak boleh lebih banyak '
+                    'dari total anak.')
 
     @api.constrains('rate_plan_id', 'room_type_id')
     def _check_rate_plan_type(self):
