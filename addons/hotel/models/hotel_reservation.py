@@ -53,6 +53,14 @@ class HotelReservation(models.Model):
     )
     night_ids = fields.One2many(
         'hotel.reservation.night', 'reservation_id', string='Rincian Malam')
+    available_room_ids = fields.Many2many(
+        'hotel.room',
+        string='Kamar Tersedia',
+        compute='_compute_available_room_ids',
+        help='Kamar milik tipe reservasi yang layak jual dan tidak '
+             'dipakai reservasi lain pada rentang tanggal ini — untuk '
+             'memfilter dropdown pemilihan kamar di form.',
+    )
     room_subtotal = fields.Monetary(
         string='Subtotal Kamar',
         compute='_compute_room_subtotal',
@@ -394,6 +402,32 @@ class HotelReservation(models.Model):
     def _check_availability_with_lock(self):
         self._lock_for_booking()
         self._check_availability()
+
+    @api.depends('room_type_id', 'check_in', 'check_out')
+    def _compute_available_room_ids(self):
+        """Kamar yang bebas untuk rentang tanggal reservasi ini: milik
+        tipe yang sama, tidak Perbaikan/Diblokir, dan tidak ditetapkan
+        ke reservasi pemegang stok lain yang malamnya beririsan (R30).
+        Kombinasi check-out/check-in menempel tetap dianggap bebas
+        (batas <, R33). Dipakai hanya untuk memfilter dropdown —
+        penjaga sesungguhnya tetap _check_availability di backend."""
+        for reservation in self:
+            if not (reservation.room_type_id and reservation.check_in
+                    and reservation.check_out):
+                reservation.available_room_ids = self.env['hotel.room']
+                continue
+            taken_rooms = self.env['hotel.reservation'].sudo().search([
+                ('id', '!=', reservation.id),
+                ('room_id', '!=', False),
+                ('state', 'in', self.STOCK_STATES),
+                ('check_in', '<', reservation.check_out),
+                ('check_out', '>', reservation.check_in),
+            ]).room_id
+            reservation.available_room_ids = self.env['hotel.room'].search([
+                ('room_type_id', '=', reservation.room_type_id.id),
+                ('room_status', 'not in', ['maintenance', 'blocked']),
+                ('id', 'not in', taken_rooms.ids),
+            ])
 
     # ---------------------------------------------------------------
     # Constraint: aturan yang dicek database (Kelompok 3)

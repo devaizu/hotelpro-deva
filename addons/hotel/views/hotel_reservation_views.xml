@@ -36,9 +36,12 @@
                             <field name="room_type_id"/>
                             <field name="rate_plan_id"
                                    domain="[('room_type_id', '=', room_type_id)]"/>
+                            <!-- Dropdown hanya menampilkan kamar bebas pada
+                                 rentang tanggal ini; penjaga sesungguhnya
+                                 tetap di method backend -->
+                            <field name="available_room_ids" invisible="1"/>
                             <field name="room_id"
-                                   domain="[('room_type_id', '=', room_type_id),
-                                            ('room_status', 'not in', ['maintenance', 'blocked'])]"/>
+                                   domain="[('id', 'in', available_room_ids)]"/>
                             <field name="check_in"/>
                             <field name="check_out"/>
                             <field name="currency_id" invisible="1"/>
