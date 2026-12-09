@@ -222,6 +222,8 @@ class HotelReservation(models.Model):
                 vals['rate_plan_id'] = default_plan.id
         reservations = super().create(vals_list)
         reservations._sync_nights()
+        # Anti double booking: cek stok saat reservasi lahir (R29-R33)
+        reservations._check_availability_with_lock()
         return reservations
 
     # Field yang tidak boleh berubah setelah reservasi Check-out:
@@ -244,6 +246,10 @@ class HotelReservation(models.Model):
             if {'room_type_id', 'rate_plan_id'} & set(vals):
                 for reservation in self:
                     reservation._recompute_all_night_rates()
+        # Anti double booking: aksi ubah dicek seperti buat baru (R34):
+        # tanggal, tipe kamar, maupun penugasan kamar fisik.
+        if (sync_fields | {'room_id'}) & set(vals):
+            self._check_availability_with_lock()
         return res
 
     def unlink(self):
@@ -311,6 +317,83 @@ class HotelReservation(models.Model):
         """No-show: hanya dari Pending atau Confirmed."""
         self._assert_state(('pending', 'confirmed'), 'No-show')
         self.write({'state': 'no_show'})
+
+    # ---------------------------------------------------------------
+    # Ketersediaan / anti double booking (Kelompok 7, R29-R36)
+    # ---------------------------------------------------------------
+
+    # Status yang memegang stok. Pending dianggap menahan stok (hold
+    # aktif); Dibatalkan dan No-show melepas stok (R32). Kedaluwarsa
+    # hold = fase berikutnya.
+    STOCK_STATES = ['pending', 'confirmed', 'check_in', 'checked_out']
+
+    def _nights(self):
+        """Daftar tanggal malam: check-in s/d sehari sebelum check-out."""
+        self.ensure_one()
+        nights = []
+        day = self.check_in
+        while day < self.check_out:
+            nights.append(day)
+            day += timedelta(days=1)
+        return nights
+
+    def _lock_for_booking(self):
+        """Kunci baris tipe kamar (SELECT ... FOR UPDATE) agar dua
+        booking bersamaan tidak sama-sama lolos cek stok (R35).
+        Hanya server yang bisa mengunci database — inilah alasan
+        pengecekan wajib di model, bukan di form/onchange."""
+        if self.ids:
+            self.env.cr.execute(
+                'SELECT id FROM hotel_room_type WHERE id IN %s FOR UPDATE',
+                [tuple(self.room_type_id.ids)])
+
+    def _check_availability(self):
+        """Cek stok per tipe kamar per malam + pemakaian kamar ganda
+        (R29-R31, R33-R34). Panggil setelah _lock_for_booking.
+        Hanya record lain yang dihitung (id != self) supaya reservasi
+        tidak bentrok dengan dirinya sendiri saat diubah (R34)."""
+        for reservation in self:
+            if not (reservation.check_in and reservation.check_out):
+                continue
+            room_type = reservation.room_type_id
+            sellable = self.env['hotel.room'].search_count([
+                ('room_type_id', '=', room_type.id),
+                ('room_status', 'not in', ['maintenance', 'blocked']),
+            ])
+            if not sellable:
+                # Tipe belum punya kamar fisik layak jual yang terdaftar:
+                # cek stok tidak berlaku (modul baru belum dikonfigurasi).
+                continue
+            for night in reservation._nights():
+                holders = self.search_count([
+                    ('id', '!=', reservation.id),
+                    ('room_type_id', '=', room_type.id),
+                    ('state', 'in', reservation.STOCK_STATES),
+                    ('check_in', '<', night + timedelta(days=1)),
+                    ('check_out', '>', night),
+                ])
+                if holders >= sellable:
+                    raise ValidationError(
+                        'Tipe kamar %s penuh pada %s (terpakai %s dari %s '
+                        'kamar yang bisa dijual).'
+                        % (room_type.name,
+                           night.strftime('%d %b %Y'), holders, sellable))
+            if reservation.room_id:
+                overlap = self.search_count([
+                    ('id', '!=', reservation.id),
+                    ('room_id', '=', reservation.room_id.id),
+                    ('state', 'in', reservation.STOCK_STATES),
+                    ('check_in', '<', reservation.check_out),
+                    ('check_out', '>', reservation.check_in),
+                ])
+                if overlap:
+                    raise ValidationError(
+                        'Kamar %s sudah dipakai reservasi lain pada tanggal '
+                        'yang beririsan.' % reservation.room_id.name)
+
+    def _check_availability_with_lock(self):
+        self._lock_for_booking()
+        self._check_availability()
 
     # ---------------------------------------------------------------
     # Constraint: aturan yang dicek database (Kelompok 3)
