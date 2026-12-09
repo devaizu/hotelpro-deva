@@ -1,0 +1,47 @@
+@import "../room_plan/room_plan.scss";
+
+.o_hotel_detail_availability {
+    padding: 8px;
+
+    .da_datecol { min-width: 110px; }
+
+    .da_datename {
+        .rp_dayname {
+            display: block;
+            font-size: 11px;
+            color: #6b6f76;
+        }
+        .rp_dateval { font-weight: 600; }
+    }
+
+    .da_totalcol {
+        min-width: 60px;
+        text-align: center;
+        font-weight: 600;
+        background: #eef0f3;
+    }
+
+    .rp_table {
+        th.rp_date { min-width: 70px; }
+
+        td {
+            text-align: center;
+            min-width: 70px;
+        }
+
+        .da_zero {
+            background: #f8d7da;
+            color: #842029;
+            font-weight: 700;
+        }
+
+        .da_na {
+            color: #9aa0a6;
+        }
+    }
+}
+
+body.o_dark .o_hotel_detail_availability {
+    .rp_table thead th, .da_totalcol { background: #26272e; }
+    .da_zero { background: #5a1e24; color: #f5c2c7; }
+}

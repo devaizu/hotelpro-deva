@@ -64,7 +64,15 @@ Selain hak per model, ada aturan tingkat record:
 2. **Baris malam (`hotel.reservation.night`) tidak pernah diedit langsung** oleh grup mana pun dari UI — hanya ditulis oleh method backend (`_sync_nights`). Access right semua grup: read saja; create/write/unlink hanya untuk user sistem di dalam method (dilakukan dengan `sudo()` di dalam method yang sudah lolos pengecekan status).
 3. **Aksi status bukan masalah permission, tapi masalah aturan bisnis** — grup apa pun yang punya tombol tetap ditolak method backend bila perpindahan status tidak sah (mis. Check-in dari Pending). Pesan penolakan berbahasa Indonesia.
 
-## 5. Prinsip yang Dijaga
+## 5. Manajemen Pengguna & Ganti Password
+
+- **Menu Hotel → Konfigurasi → Pengguna** (grup *Manajer Hotel*): master data `res.users` bawaan Odoo — create, update (edit/nonaktifkan), delete memakai mekanisme ORM bawaan, tanpa model custom dan tanpa menyentuh core.
+- **Ganti password**:
+  - *Oleh user sendiri*: preferensi bawaan Odoo (menu pengguna → Preferensi → Change Password).
+  - *Oleh Manajer atas user mana pun*: tombol **Ganti Password** di form pengguna membuka wizard `hotel.change.password.wizard` (minimal 4 karakter; hak dicek di method — hanya grup Manajer Hotel).
+- **Syarat teknis bawaan Odoo** untuk CRUD user: grup bawaan **Akses Hak Akses** (`base.group_erp_manager`) dan **Manajer Kontak** (`base.group_partner_manager`, karena membuat user otomatis membuat kontak). User `admin` (Manajer Hotel) memenuhi keduanya; berikan kedua grup ini ke user manajer tambahan.
+
+## 6. Prinsip yang Dijaga
 
 - Permission **tidak menggantikan validasi**: akses boleh ≠ aksi sah. Keduanya berlaku berlapis.
 - Tidak ada pengecekan hak di view sebagai satu-satunya penghalang; `ir.model.access` dan record rule di backend yang memutuskan.

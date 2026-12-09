@@ -146,8 +146,16 @@
         </field>
     </record>
 
+    <!-- Detail Availability: sisa stok per tipe kamar per tanggal (OWL) -->
+    <record id="action_hotel_detail_availability" model="ir.actions.client">
+        <field name="name">Detail Availability</field>
+        <field name="tag">hotel.detail_availability</field>
+    </record>
+
     <menuitem id="menu_hotel_operations" name="Operasional"
               parent="menu_hotel_root" sequence="20"/>
+    <menuitem id="menu_hotel_detail_availability" name="Detail Availability"
+              parent="menu_hotel_operations" action="action_hotel_detail_availability" sequence="15"/>
     <menuitem id="menu_hotel_reservation" name="Reservasi"
               parent="menu_hotel_operations" action="action_hotel_reservation" sequence="10"/>
 </odoo>

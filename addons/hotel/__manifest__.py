@@ -22,6 +22,7 @@ Fase berikutnya: reservasi, siklus status, invoice & pajak.
         'views/hotel_room_views.xml',
         'views/hotel_rate_plan_views.xml',
         'views/hotel_reservation_views.xml',
+        'views/hotel_user_views.xml',
     ],
     'application': True,
     'installable': True,
@@ -30,6 +31,9 @@ Fase berikutnya: reservasi, siklus status, invoice & pajak.
             'hotel/static/src/room_plan/room_plan_view.js',
             'hotel/static/src/room_plan/room_plan_view.xml',
             'hotel/static/src/room_plan/room_plan.scss',
+            'hotel/static/src/detail_availability/detail_availability_view.js',
+            'hotel/static/src/detail_availability/detail_availability_view.xml',
+            'hotel/static/src/detail_availability/detail_availability.scss',
         ],
     },
     'demo': [

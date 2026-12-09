@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Master data pengguna: create/update/delete memakai mekanisme
+         bawaan Odoo pada res.users; menu hanya untuk Manajer Hotel -->
+    <record id="action_hotel_users" model="ir.actions.act_window">
+        <field name="name">Pengguna</field>
+        <field name="res_model">res.users</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Kelola pengguna sistem hotel</p>
+            <p>Buat, ubah, nonaktifkan, atau hapus pengguna. Grup akses Hotel diatur di tab Hak Akses.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_config" name="Konfigurasi"
+              parent="menu_hotel_root" groups="hotel.group_manager" sequence="30"/>
+    <menuitem id="menu_hotel_users" name="Pengguna"
+              parent="menu_hotel_config" action="action_hotel_users" sequence="10"/>
+
+    <!-- Tombol Ganti Password di form pengguna bawaan Odoo -->
+    <record id="action_hotel_change_password" model="ir.actions.act_window">
+        <field name="name">Ganti Password</field>
+        <field name="res_model">hotel.change.password.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'default_user_id': active_id}</field>
+    </record>
+
+    <record id="view_users_form_hotel_password" model="ir.ui.view">
+        <field name="name">res.users.form.hotel.password</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <header position="inside">
+                <button name="%(action_hotel_change_password)d" type="action"
+                        string="Ganti Password" class="btn-secondary"
+                        groups="hotel.group_manager"/>
+            </header>
+        </field>
+    </record>
+
+    <!-- Form wizard ganti password -->
+    <record id="view_hotel_change_password_form" model="ir.ui.view">
+        <field name="name">hotel.change.password.wizard.form</field>
+        <field name="model">hotel.change.password.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Ganti Password">
+                <group>
+                    <field name="user_id" readonly="context.get('default_user_id')"/>
+                    <field name="new_password" password="True"/>
+                </group>
+                <footer>
+                    <button name="action_change_password" type="object"
+                            string="Ganti Password" class="btn-primary"/>
+                    <button string="Batal" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

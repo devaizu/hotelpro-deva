@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="hotel.DetailAvailability">
+        <div class="o_hotel_detail_availability">
+            <div class="rp_toolbar">
+                <button class="btn btn-secondary rp_btn" t-on-click="() => this.prevWeek()">
+                    ◀ Minggu Lalu
+                </button>
+                <button class="btn btn-primary rp_btn" t-on-click="() => this.thisWeek()">
+                    Hari Ini
+                </button>
+                <button class="btn btn-secondary rp_btn" t-on-click="() => this.nextWeek()">
+                    Minggu Depan ▶
+                </button>
+                <span class="rp_range" t-if="!state.loading">
+                    <t t-esc="dateLabel(state.dates[0])"/> – <t t-esc="dateLabel(state.dates[6])"/>
+                </span>
+                <span class="rp_legend">
+                    <span class="rp_chip da_zero">Stok habis (0)</span>
+                </span>
+            </div>
+
+            <div class="rp_scroll">
+                <table class="rp_table" t-if="!state.loading">
+                    <thead>
+                        <tr>
+                            <th class="rp_sticky rp_head da_datecol">Tanggal</th>
+                            <th class="rp_head da_totalcol">Total</th>
+                            <t t-foreach="state.types" t-as="tipe" t-key="tipe.id">
+                                <th class="rp_date" t-att-title="tipe.name" t-esc="tipe.code"/>
+                            </t>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="state.rows" t-as="baris" t-key="baris.date">
+                            <tr>
+                                <td class="rp_sticky da_datename">
+                                    <span class="rp_dayname" t-esc="dayLabel(baris.date)"/>
+                                    <span class="rp_dateval" t-esc="dateLabel(baris.date)"/>
+                                </td>
+                                <td class="da_totalcol da_totalval" t-esc="baris.total"/>
+                                <t t-foreach="baris.cells" t-as="cell" t-key="cell.type_id">
+                                    <td t-att-class="cellClass(cell.available)"
+                                        t-esc="cellText(cell.available)"/>
+                                </t>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+                <div t-if="state.loading" class="rp_loading">Memuat Detail Availability…</div>
+            </div>
+        </div>
+    </t>
+
+</templates>
