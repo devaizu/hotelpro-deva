@@ -42,6 +42,7 @@
                             <field name="check_in"/>
                             <field name="check_out"/>
                             <field name="currency_id" invisible="1"/>
+                            <field name="discount_amount"/>
                             <field name="total_amount"/>
                         </group>
                     </group>

@@ -53,6 +53,12 @@ class HotelReservation(models.Model):
     )
     night_ids = fields.One2many(
         'hotel.reservation.night', 'reservation_id', string='Rincian Malam')
+    discount_amount = fields.Monetary(
+        string='Diskon Menginap Panjang',
+        compute='_compute_discount_amount',
+        store=True,
+        help='Varian C: menginap 7 malam atau lebih mendapat diskon 10% '
+             'dari tarif kamar. Biaya tamu tambahan tidak didiskon.')
     total_amount = fields.Monetary(
         string='Total', compute='_compute_total_amount', store=True)
 
@@ -97,8 +103,20 @@ class HotelReservation(models.Model):
         extra_children = extra_total - extra_adults
         return extra_adults, extra_children
 
-    @api.depends('night_ids', 'night_ids.rate', 'adults', 'children',
-                 'children_below_6',
+    @api.depends('night_ids', 'night_ids.rate')
+    def _compute_discount_amount(self):
+        """Varian C: diskon 10% dari tarif kamar untuk menginap >= 7 malam.
+        Hanya atas tarif kamar — biaya tamu tambahan tidak didiskon."""
+        for reservation in self:
+            nights_total = sum(reservation.night_ids.mapped('rate'))
+            if len(reservation.night_ids) >= 7:
+                reservation.discount_amount = reservation.currency_id.round(
+                    nights_total * 0.10)
+            else:
+                reservation.discount_amount = 0.0
+
+    @api.depends('night_ids', 'night_ids.rate', 'discount_amount', 'adults',
+                 'children', 'children_below_6',
                  'room_type_id.base_occupancy',
                  'room_type_id.extra_adult_charge',
                  'room_type_id.extra_child_charge')
@@ -111,7 +129,8 @@ class HotelReservation(models.Model):
                 + extra_children * reservation.room_type_id.extra_child_charge
             )
             reservation.total_amount = reservation.currency_id.round(
-                nights_total + extra_per_night * len(reservation.night_ids))
+                nights_total - reservation.discount_amount
+                + extra_per_night * len(reservation.night_ids))
 
     # ---------------------------------------------------------------
     # Sinkronisasi baris malam
