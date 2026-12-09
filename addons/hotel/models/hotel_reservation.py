@@ -260,6 +260,26 @@ class HotelReservation(models.Model):
                     'Tanggal check-out harus setelah check-in '
                     '(minimal menginap 1 malam).')
 
+    @api.constrains('check_in', 'check_out')
+    def _check_min_stay_saturday(self):
+        """Varian A: reservasi yang mencakup malam Sabtu wajib minimal
+        2 malam. Malam = check-in s/d sehari sebelum check-out."""
+        for reservation in self:
+            if not (reservation.check_in and reservation.check_out):
+                continue
+            nights = (reservation.check_out - reservation.check_in).days
+            day = reservation.check_in
+            has_saturday = False
+            while day < reservation.check_out:
+                if day.weekday() == 5:  # Sabtu
+                    has_saturday = True
+                    break
+                day += timedelta(days=1)
+            if has_saturday and nights < 2:
+                raise ValidationError(
+                    'Reservasi yang mencakup malam Sabtu wajib '
+                    'minimal menginap 2 malam.')
+
     @api.constrains('adults')
     def _check_adults(self):
         for reservation in self:
