@@ -1,0 +1,117 @@
+.o_hotel_room_plan {
+    padding: 8px;
+
+    .rp_toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+
+        .rp_range {
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .rp_legend {
+            margin-left: auto;
+            display: flex;
+            gap: 6px;
+
+            .rp_chip {
+                font-size: 11px;
+                padding: 2px 8px;
+                border-radius: 10px;
+                border: 1px solid rgba(0, 0, 0, 0.1);
+            }
+        }
+    }
+
+    .rp_scroll {
+        overflow: auto;
+        max-height: calc(100vh - 160px);
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        border-radius: 4px;
+    }
+
+    .rp_table {
+        border-collapse: collapse;
+        width: 100%;
+
+        th, td {
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            padding: 4px 6px;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        thead th {
+            background: #f4f5f7;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .rp_sticky {
+            position: sticky;
+            left: 0;
+            background: #f4f5f7;
+            z-index: 1;
+        }
+
+        th.rp_sticky { z-index: 3; }
+        td.rp_sticky { z-index: 2; }
+
+        .rp_date {
+            min-width: 110px;
+        }
+
+        .rp_dayname {
+            font-size: 11px;
+            color: #6b6f76;
+        }
+
+        .rp_cell {
+            cursor: default;
+            min-width: 110px;
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+
+            &.rp_inhouse {
+                background: #d4f7d4;
+            }
+
+            &.rp_confirmed {
+                background: #d9e8fd;
+            }
+
+            &.rp_pending {
+                background: #fff3cd;
+                font-style: italic;
+            }
+
+            &.rp_ooo {
+                background: #f8d7da;
+            }
+        }
+
+        .rp_row_ooo {
+            background: #f8d7da;
+
+            .rp_sticky { background: #f1c6ca; }
+        }
+
+        .rp_roomname { font-weight: 600; }
+        .rp_code { color: #6b6f76; }
+    }
+
+    .rp_loading {
+        padding: 24px;
+        color: #6b6f76;
+    }
+}
+
+// Mode gelap Odoo
+.o_dark .o_hotel_room_plan, body.o_dark .o_hotel_room_plan {
+    .rp_table .rp_sticky { background: #30313a; }
+    .rp_table thead th { background: #26272e; }
+}

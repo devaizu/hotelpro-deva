@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="hotel.RoomPlan">
+        <div class="o_hotel_room_plan">
+            <div class="rp_toolbar">
+                <button class="btn btn-secondary rp_btn" t-on-click="() => this.prevWeek()">
+                    ◀ Minggu Lalu
+                </button>
+                <button class="btn btn-primary rp_btn" t-on-click="() => this.thisWeek()">
+                    Hari Ini
+                </button>
+                <button class="btn btn-secondary rp_btn" t-on-click="() => this.nextWeek()">
+                    Minggu Depan ▶
+                </button>
+                <span class="rp_range" t-if="!state.loading">
+                    <t t-esc="dateLabel(state.dates[0])"/> – <t t-esc="dateLabel(state.dates[6])"/>
+                </span>
+                <span class="rp_legend">
+                    <span class="rp_chip rp_inhouse">Menginap</span>
+                    <span class="rp_chip rp_confirmed">Confirmed</span>
+                    <span class="rp_chip rp_pending">Pending</span>
+                    <span class="rp_chip rp_ooo">Perbaikan/Blokir</span>
+                </span>
+            </div>
+
+            <div class="rp_scroll">
+                <table class="rp_table" t-if="!state.loading">
+                    <thead>
+                        <tr>
+                            <th class="rp_sticky rp_head">No Kamar</th>
+                            <th class="rp_sticky rp_head">Status Kamar</th>
+                            <th class="rp_sticky rp_head">Room Code</th>
+                            <t t-foreach="state.dates" t-as="iso" t-key="iso">
+                                <th class="rp_date">
+                                    <div class="rp_dayname" t-esc="dayLabel(iso)"/>
+                                    <div class="rp_dateval" t-esc="dateLabel(iso)"/>
+                                </th>
+                            </t>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="state.rooms" t-as="room" t-key="room.id">
+                            <tr t-att-class="room.out_of_order ? 'rp_row_ooo' : ''">
+                                <td class="rp_sticky rp_roomname">
+                                    <t t-esc="room.name"/>
+                                </td>
+                                <td class="rp_sticky rp_status"
+                                    t-att-title="'Kebersihan: ' + room.housekeeping_status">
+                                    <t t-esc="room.room_status_label"/>
+                                </td>
+                                <td class="rp_sticky rp_code" t-esc="room.room_type_code"/>
+                                <t t-foreach="room.cells" t-as="cell" t-key="cell.date">
+                                    <td t-att-class="cellClass(cell, room)"
+                                        t-att-title="cell.nomor"
+                                        t-on-click="() => this.openReservation(cell)">
+                                        <t t-esc="cell.guest"/>
+                                    </td>
+                                </t>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+                <div t-if="state.loading" class="rp_loading">Memuat Room Plan…</div>
+            </div>
+        </div>
+    </t>
+
+</templates>

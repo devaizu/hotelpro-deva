@@ -10,3 +10,4 @@ from . import test_variant_b
 from . import test_variant_c
 from . import test_reservation_breakdown
 from . import test_room_plan
+from . import test_room_plan_grid

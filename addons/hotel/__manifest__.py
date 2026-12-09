@@ -25,6 +25,13 @@ Fase berikutnya: reservasi, siklus status, invoice & pajak.
     ],
     'application': True,
     'installable': True,
+    'assets': {
+        'web.assets_backend': [
+            'hotel/static/src/room_plan/room_plan_view.js',
+            'hotel/static/src/room_plan/room_plan_view.xml',
+            'hotel/static/src/room_plan/room_plan.scss',
+        ],
+    },
     'demo': [
         'data/hotel_demo.xml',
     ],
