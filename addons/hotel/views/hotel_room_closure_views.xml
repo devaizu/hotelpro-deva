@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_hotel_room_closure_list" model="ir.ui.view">
+        <field name="name">hotel.room.closure.list</field>
+        <field name="model">hotel.room.closure</field>
+        <field name="arch" type="xml">
+            <list string="Penutupan Kamar"
+                  decoration-info="date_to &gt;= context_today()">
+                <field name="room_id"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="reason"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_hotel_room_closure_form" model="ir.ui.view">
+        <field name="name">hotel.room.closure.form</field>
+        <field name="model">hotel.room.closure</field>
+        <field name="arch" type="xml">
+            <form string="Penutupan Kamar">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="room_id"/>
+                            <field name="reason"/>
+                        </group>
+                        <group>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_room_closure" model="ir.actions.act_window">
+        <field name="name">Penutupan Kamar</field>
+        <field name="res_model">hotel.room.closure</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Tutup kamar untuk tanggal tertentu</p>
+            <p>Kamar yang ditutup pada suatu malam tidak dihitung sebagai stok yang bisa dijual.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_room_closure" name="Penutupan Kamar"
+              parent="menu_hotel_master" action="action_hotel_room_closure"
+              sequence="25"/>
+</odoo>

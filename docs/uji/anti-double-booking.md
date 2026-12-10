@@ -4,6 +4,9 @@
 - **Status implementasi**: ☑ **selesai (9 Desember 2026)** — pengecekan stok di model
   `hotel.reservation` (`_lock_for_booking` + `_check_availability`, dipanggil di `create` dan
   `write` tanggal/tipe/kamar) + unit test `test_anti_double_booking.py` (17 test, S1–S17).
+  ☑ **diperluas (10 Desember 2026)** — penutupan kamar (closure, R31): model
+  `hotel.room.closure`, dihitung di `_check_availability`, Detail Availability, dan dropdown
+  kamar + unit test `test_room_closure.py` (4 test, S18–S20).
 - **Keputusan desain yang dicatat**: (1) *Pending dianggap masih menahan stok* (hold aktif;
   kedaluwarsa hold = fase berikutnya) — sesuai S11; (2) bila tipe kamar **belum punya kamar fisik
   layak jual yang terdaftar**, cek stok dilewati (modul baru yang belum dikonfigurasi tidak
@@ -74,14 +77,25 @@
 > Untuk setoran resmi LIK-02, pilih skenario varian sesuai varian yang Anda setorkan di LIK-01
 > (kita menerapkan A, B, dan C — S16/S17 memakai A dan C; skenario B menyusul bila diperlukan).
 
+### F. Penutupan kamar / closure (R31 — materi Pertemuan 3)
+
+| # | Diketahui | Ketika | Maka |
+|---|-----------|--------|------|
+| S18 | SPT 2 kamar; P102 **ditutup** malam 10 Des (closure `hotel.room.closure`) | Buat Confirmed pertama 10–11 Des (lulus), lalu Confirmed kedua 10–11 Des | Kedua **ditolak** — stok jual malam 10 tinggal 1 (P102 ditutup); reservasi **11–12 Des** (menempel dengan penutupan) **diterima** |
+| S19 | idem; P102 ditutup 8–9 Des | Buat Confirmed 10–12 Des | **Diterima** — penutupan sudah berakhir sebelum tanggal reservasi |
+| S20 | P102 ditutup malam 9 saja (`date_to` = 9); P101 ditutup mulai malam 12 (`date_from` = 12) | Buat Confirmed 10–12 Des (malam 10–11 saja) | **Diterima** — batas penutupan: malam terakhir penutupan adalah `date_to`; malam `date_from` closure kedua (12) tidak ada pada reservasi (check-out 12 = bukan malam, R1) |
+
 ## Hasil Eksekusi (langkah 4)
 
 | Tanggal | Cakupan | Hasil |
 |---------|---------|-------|
 | 9 Des 2026 (16:29) | Seluruh suite + 17 test anti-double-booking | **119 test lulus, 0 gagal** — `0 failed, 0 error(s) of 119 tests when loading database 'hotelpro-test'` |
+| 10 Des 2026 (13:42) | Seluruh suite + 4 test baru closure (S18–S20 + Detail Availability), setelah perluasan R31 | **141 test lulus, 0 gagal** — `0 failed, 0 error(s) of 141 tests when loading database 'hotelpro-test'` |
 
 Pemetaan test ↔ skenario: S1→`test_s1_sepenuhnya_sebelum_diterima` … S17→`test_s17_stok_ditolak_meski_ada_diskon_varian_c`
-(satu test per skenario, nama langsung menyebut nomor skenario).
+(satu test per skenario, nama langsung menyebut nomor skenario). S18–S20→`test_room_closure.py`
+(`test_s18_kamar_ditutup_mengurangi_stok`, dst.) + 1 test tambahan
+`test_detail_availability_mengurangi_penutupan` (konsistensi tampilan Detail Availability, bukan skenario LIK).
 
 ## Eksperimen Merusak Perbandingan (langkah 5)
 
@@ -121,3 +135,11 @@ wajib di model.
 **Kasus yang paling diwaspadai (dan cara memastikannya)**: kasus batas "menempel" — karena
 kesalahan `<` vs `<=` tidak menimbulkan error apa pun di produksi, hanya tamu yang hilang atau
 kamar dobel. Dijamin dengan S2/S7 (lulus) + eksperimen mutasi di atas (gagal saat dibusulkan).
+
+**Perluasan 10 Des (closure, R31)**: kasus yang diwaspadai berikutnya adalah batas penutupan —
+penutupan `date_to` = 9 tidak boleh menyentuh reservasi check-in 10, dan penutupan `date_from` =
+12 tidak boleh menyentuh reservasi check-out 12 (malam 12 tidak ada, R1). Dijamin dengan S20.
+Penutupan hanya mengurangi stok; kamar yang ditutup juga disingkirkan dari dropdown kamar
+(`_compute_available_room_ids`) supaya tidak bisa ditetapkan, dan Detail Availability mengurangi
+sisa per malam (test tambahan) agar angka yang dilihat resepsionis konsisten dengan pengecekan
+di backend.

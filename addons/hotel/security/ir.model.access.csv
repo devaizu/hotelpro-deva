@@ -5,6 +5,8 @@ access_hotel_room_type_account,hotel.room.type akuntansi,model_hotel_room_type,h
 access_hotel_room_housekeeping,hotel.room housekeeping,model_hotel_room,hotel.group_housekeeping,1,1,0,0
 access_hotel_room_reception,hotel.room resepsionis,model_hotel_room,hotel.group_reception,1,1,0,0
 access_hotel_room_manager,hotel.room manajer,model_hotel_room,hotel.group_manager,1,1,1,1
+access_hotel_room_closure_reception,hotel.room.closure resepsionis,model_hotel_room_closure,hotel.group_reception,1,0,0,0
+access_hotel_room_closure_manager,hotel.room.closure manajer,model_hotel_room_closure,hotel.group_manager,1,1,1,1
 access_hotel_rate_plan_reception,hotel.rate.plan resepsionis,model_hotel_rate_plan,hotel.group_reception,1,0,0,0
 access_hotel_rate_plan_manager,hotel.rate.plan manajer,model_hotel_rate_plan,hotel.group_manager,1,1,1,1
 access_hotel_rate_plan_account,hotel.rate.plan akuntansi,model_hotel_rate_plan,hotel.group_account,1,0,0,0

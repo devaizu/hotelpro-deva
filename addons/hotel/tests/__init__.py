@@ -12,6 +12,7 @@ from . import test_reservation_breakdown
 from . import test_room_plan
 from . import test_room_plan_grid
 from . import test_anti_double_booking
+from . import test_room_closure
 from . import test_detail_availability
 from . import test_hotel_user
 from . import test_available_rooms

@@ -364,15 +364,20 @@ class HotelReservation(models.Model):
             if not (reservation.check_in and reservation.check_out):
                 continue
             room_type = reservation.room_type_id
-            sellable = self.env['hotel.room'].search_count([
+            Closure = self.env['hotel.room.closure']
+            sellable_rooms = self.env['hotel.room'].search([
                 ('room_type_id', '=', room_type.id),
                 ('room_status', 'not in', ['maintenance', 'blocked']),
             ])
-            if not sellable:
+            if not sellable_rooms:
                 # Tipe belum punya kamar fisik layak jual yang terdaftar:
                 # cek stok tidak berlaku (modul baru belum dikonfigurasi).
                 continue
             for night in reservation._nights():
+                # Kamar yang ditutup (closure) pada malam itu tidak
+                # dihitung sebagai stok (R31).
+                closed = Closure._closed_count(sellable_rooms.ids, night)
+                sellable = len(sellable_rooms) - closed
                 holders = self.search_count([
                     ('id', '!=', reservation.id),
                     ('room_type_id', '=', room_type.id),
@@ -381,6 +386,19 @@ class HotelReservation(models.Model):
                     ('check_out', '>', night),
                 ])
                 if holders >= sellable:
+                    if closed and not sellable:
+                        raise ValidationError(
+                            'Tipe kamar %s penuh pada %s (semua %s kamar '
+                            'yang bisa dijual sedang ditutup).'
+                            % (room_type.name,
+                               night.strftime('%d %b %Y'), closed))
+                    if closed:
+                        raise ValidationError(
+                            'Tipe kamar %s penuh pada %s (terpakai %s dari '
+                            '%s kamar yang bisa dijual; %s kamar ditutup).'
+                            % (room_type.name,
+                               night.strftime('%d %b %Y'), holders, sellable,
+                               closed))
                     raise ValidationError(
                         'Tipe kamar %s penuh pada %s (terpakai %s dari %s '
                         'kamar yang bisa dijual).'
@@ -427,10 +445,17 @@ class HotelReservation(models.Model):
                 ('check_in', '<', reservation.check_out),
                 ('check_out', '>', reservation.check_in),
             ]).room_id
+            # Kamar yang ditutup (closure) pada salah satu malam
+            # reservasi ini tidak ditawarkan (R31).
+            closed_rooms = self.env['hotel.room.closure'].search([
+                ('room_id.room_type_id', '=', reservation.room_type_id.id),
+                ('date_from', '<', reservation.check_out),
+                ('date_to', '>=', reservation.check_in),
+            ]).room_id
             room_domain = [
                 ('room_type_id', '=', reservation.room_type_id.id),
                 ('room_status', 'not in', ['maintenance', 'blocked']),
-                ('id', 'not in', taken_rooms.ids),
+                ('id', 'not in', taken_rooms.ids + closed_rooms.ids),
             ]
             if reservation.check_in <= today:
                 room_domain.append(('housekeeping_status', '!=', 'broken'))

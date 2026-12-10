@@ -69,8 +69,9 @@ class HotelRoomType(models.Model):
 
         types = self.search([], order='id')
         type_lines = []
+        Closure = self.env['hotel.room.closure']
         for room_type in types:
-            sellable = self.env['hotel.room'].search_count([
+            sellable_rooms = self.env['hotel.room'].search([
                 ('room_type_id', '=', room_type.id),
                 ('room_status', 'not in', ['maintenance', 'blocked']),
             ])
@@ -87,12 +88,27 @@ class HotelRoomType(models.Model):
                     if start <= day < end_exclusive:
                         holders_by_date[day] = holders_by_date.get(day, 0) + 1
                     day += timedelta(days=1)
+            # Kamar yang ditutup (closure) per malam tidak dihitung
+            # sebagai stok (R31).
+            closed_by_date = {}
+            if sellable_rooms:
+                for closure in Closure.search([
+                    ('room_id', 'in', sellable_rooms.ids),
+                    ('date_to', '>=', start),
+                    ('date_from', '<', end_exclusive),
+                ]):
+                    day = max(closure.date_from, start)
+                    last = min(closure.date_to, end_exclusive - timedelta(days=1))
+                    while day <= last:
+                        closed_by_date[day] = closed_by_date.get(day, 0) + 1
+                        day += timedelta(days=1)
             type_lines.append({
                 'id': room_type.id,
                 'code': room_type.code,
                 'name': room_type.name,
-                'sellable': sellable,
+                'sellable': len(sellable_rooms),
                 'holders_by_date': holders_by_date,
+                'closed_by_date': closed_by_date,
             })
 
         rows = []
@@ -108,7 +124,9 @@ class HotelRoomType(models.Model):
                         'available': None,
                     })
                     continue
-                available = sellable - line['holders_by_date'].get(day, 0)
+                available = (sellable
+                             - line['closed_by_date'].get(day, 0)
+                             - line['holders_by_date'].get(day, 0))
                 total += available
                 cells.append({
                     'type_id': line['id'],

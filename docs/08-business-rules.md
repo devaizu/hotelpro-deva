@@ -82,7 +82,7 @@ Aturan induk: **jumlah reservasi yang memegang stok (Confirmed, Check-in, Check-
 |---|--------|
 | R29 | Stok dihitung **per tipe kamar per malam**: satu malam satu tipe hanya boleh terjual sebanyak kamar yang bisa dijual malam itu. |
 | R30 | Satu **kamar fisik** tidak boleh ditetapkan ke dua reservasi yang malamnya beririsan. |
-| R31 | Kamar berstatus **Perbaikan/Diblokir** tidak dihitung sebagai stok yang bisa dijual (kamar yang ditutup/closure pada tanggal tertentu menyusul di fase berikutnya). |
+| R31 | Kamar berstatus **Perbaikan/Diblokir**, dan kamar yang **ditutup (closure)** pada rentang tanggal tertentu, tidak dihitung sebagai stok yang bisa dijual pada malam-malam tersebut. Penutupan dicatat di `hotel.room.closure` (kamar + rentang tanggal); malam terakhir penutupan termasuk tanggal `date_to`. |
 | R32 | Status yang **tidak memegang stok**: Dibatalkan, No-show, dan Pending yang hold-nya sudah kedaluwarsa — reservasi pada tanggal yang sama tetap boleh dibuat. |
 | R33 | Partisi tanggal terhadap reservasi pemegang stok yang sudah ada (contoh ada 10–12 Des): sepenuhnya sebelum (7–9) **boleh** · menempel di depan (8–10) **boleh** · beririsan di depan (9–11) **ditolak** · sama persis (10–12) **ditolak** · di dalam (10–11) **ditolak** · beririsan di belakang (11–13) **ditolak** · menempel di belakang (12–14) **boleh** · sepenuhnya sesudah (13–15) **boleh**. Batas kritis: perbandingan memakai **`<` bukan `<=`** — check-out pagi, check-in berikutnya siang. |
 | R34 | **Aksi ubah wajib dicek sama dengan buat baru**: memperpanjang tanggal atau mengganti tipe kamar tidak boleh melahirkan overbooking. Hanya **malam yang baru diminta** yang dicek, supaya reservasi tidak bentrok dengan dirinya sendiri. |
