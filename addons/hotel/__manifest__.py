@@ -13,11 +13,12 @@ Fase berikutnya: reservasi, siklus status, invoice & pajak.
 """,
     'author': 'HotelPro',
     'license': 'LGPL-3',
-    'depends': ['base', 'contacts', 'mail'],
+    'depends': ['base', 'contacts', 'mail', 'account'],
     'data': [
         'security/hotel_security.xml',
         'security/ir.model.access.csv',
         'data/ir_sequence.xml',
+        'data/account_tax_hotel.xml',
         'views/hotel_room_type_views.xml',
         'views/hotel_room_views.xml',
         'views/hotel_room_closure_views.xml',

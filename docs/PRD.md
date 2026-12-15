@@ -23,7 +23,7 @@ reservasi (CRUD), melainkan keterhubungannya. Rincian arsitektur: `docs/01-syste
 | **Resepsionis** | Operasional harian | Buat/ubah reservasi, Konfirmasi, Check-in (tetapkan kamar fisik), Check-out, Batal, No-show; ubah status kamar fisik | Mengubah tarif (rate plan, musim, override) |
 | **Housekeeping** | Kebersihan kamar | Ubah status kebersihan (Bersih/Kotor/Sedang Dibersihkan/Inspeksi/Rusak), lihat daftar kamar | Mengubah data reservasi atau tarif |
 | **Manajer** | Konfigurasi & pengawasan | Semua: tipe kamar, kamar, rate plan, musim, override, penutupan kamar, laporan, ganti password pengguna | — |
-| **Akuntansi** | Tagihan & pajak (fase berikutnya) | Membaca reservasi, kamar, dan tarif | Mengubah data operasional |
+| **Akuntansi** | Tagihan & pajak | Membaca reservasi, kamar, dan tarif; membuat invoice dari folio | Mengubah data operasional; mengetik pajak manual pada baris tagihan |
 
 Grup didefinisikan di `security/hotel_security.xml` (berjenjang: manager ⊃ reception ⊃
 housekeeping). Matriks hak akses per model: `docs/02-user-role-permission.md`.
@@ -177,8 +177,10 @@ biaya tamu tambahan Rp1.050.000 tidak didiskon. Total = 2.100.000 − 210.000 + 
 Yang sengaja **belum** dibangun (mengikuti pertemuan berikutnya), sehingga tidak perlu
 ditambahkan sekarang:
 
-- Pembayaran, folio → invoice, jurnal, pajak "++" (service charge + PBJT) — Pertemuan 4.
-- DP, tamu korporat, night audit — Pertemuan 5.
+- DP penuh, tamu korporat, night audit — Pertemuan 5. (Folio → invoice → jurnal dan
+  pajak "++" sudah masuk cakupan sejak Pertemuan 4 — lihat bagian 9.)
+- Pembayaran pelunasan di luar invoice reservasi (setor PBJT ke pemda, bagi service
+  charge ke karyawan) — jurnal lanjutannya dicatat manual oleh Akuntansi.
 - REST API untuk app Flutter — Pertemuan 6–7.
 - Penggajian, booking engine website, pembayaran online, channel manager OTA, inventaris.
 
@@ -202,3 +204,109 @@ dan `docs/uji/anti-double-booking.md` (S1–S20). Kriteria inti:
       perpanjangan/ganti tipe yang menabrak stok **ditolak**; kamar ditutup (closure)
       mengurangi stok malamnya.
 - [x] Seluruh suite test hijau: `0 failed, 0 error(s) of 141 tests` (10 Des 2026).
+
+## 9. Folio & Tagihan (Pertemuan 4 — LIK-03, varian A: Harga Nett)
+
+### 9.1 Tujuan
+
+Setiap tagihan selama tamu menginap terkumpul di **folio**, lalu tombol **Buat Invoice**
+mengubah baris yang belum ditagih menjadi invoice (`account.move` `out_invoice`) yang
+otomatis menjadi **jurnal akuntansi** saat diposting. Pajak "++" (service charge lalu PBJT)
+dihitung oleh **mesin pajak Odoo** (`account.tax`), bukan angka di kode. **Varian A — harga
+nett**: rate plan tertentu dijual dengan harga yang **sudah termasuk** service charge dan
+PBJT (mis. Rp1.210.000 nett); ringkasan, invoice, dan jurnal wajib memecahnya mundur
+menjadi DPP, service, dan PBJT yang terpisah.
+
+### 9.2 Data yang Dikelola
+
+| Entitas | Isi penting |
+|---------|-------------|
+| `hotel.reservation.night` (Malam — sudah ada) | satu baris per malam dengan tarif malam itu |
+| `hotel.folio.line` (Baris folio — baru) | reservasi, tanggal, kategori, produk, qty, harga (Monetary), pajak diambil dari produk, penanda `invoiced` |
+| `account.tax` (Pajak hotel — baru) | **Service Charge 10%**: urutan 1, "memengaruhi dasar pajak berikutnya" (`include_base_amount=True`), flag `hotel_is_service_charge`; **PBJT 10%**: urutan 2. Tarif di record, bukan di kode |
+| `account.account` (Akun kewajiban — baru) | `21220010 Hutang PBJT`, `21220020 Hutang Service Charge` — kewajiban, **bukan** pendapatan |
+| `hotel.rate.plan` (diperluas untuk varian A) | penanda `is_net_price`: tarif sudah termasuk service + PBJT |
+
+Pajak produk extras (laundry, minibar) mengikuti pajak pada produknya — tidak diketik manual.
+
+### 9.3 Aturan Bisnis (R37–R45, lanjutan R1–R36)
+
+1. **R37 — Charge hanya untuk reservasi terbuka**: baris folio hanya bisa ditambahkan ke
+   reservasi berstatus Pending, Confirmed, atau Check-in.
+2. **R38 — Baris ditagih bersifat tetap**: baris (malam maupun folio) yang sudah masuk
+   invoice (`invoiced=True`) tidak boleh diubah atau dihapus.
+3. **R39 — Hanya Manager boleh menghapus charge** yang belum ditagih.
+4. **R40 — Pajak dari produk, bukan manual**: pajak baris folio dan baris malam diambil
+   dari pajak produk/rate plan; pengguna tidak mengetik pajak, dan tarif pajak tidak boleh
+   ditulis sebagai angka di kode Python.
+5. **R41 — Urutan pajak "++"**: service charge dihitung dulu dari harga, PBJT dihitung dari
+   harga + service charge (total pungutan 21%, bukan 20%) — diatur lewat urutan
+   `account.tax` dengan `include_base_amount` pada service charge.
+6. **R42 — Buat Invoice menolak reservasi belum pasti**: `action_create_invoice` menolak
+   reservasi berstatus Pending, Dibatalkan, atau No-show.
+7. **R43 — Anti tagihan ganda**: tombol Buat Invoice hanya mengambil baris malam + baris
+   folio yang **belum** `invoiced`, lalu menandai semuanya `invoiced=True`; invoice
+   berikutnya hanya berisi baris yang belum ditandai (minibar susulan → invoice kedua
+   berisi minibar saja).
+8. **R44 — Jurnal invoice posting**: invoice diposting (`action_post`) dan jurnalnya
+   seimbang — **debit** Piutang Usaha sebesar total ditagih; **kredit** Pendapatan (akun
+   pendapatan produk), Hutang Service Charge, Hutang PBJT.
+9. **R45 — Varian A, harga nett**: rate plan bertanda `is_net_price` dijual dengan tarif
+   yang sudah termasuk service charge + PBJT. Sistem memecah mundur: tarif ÷ (1 + tarif
+   pajak gabungan dari `account.tax`) = DPP; service dan PBJT ditampilkan terpisah di
+   ringkasan reservasi, baris invoice, dan jurnal. Pajak pada rate plan nett berstatus
+   "termasuk dalam harga" (`price_include`).
+
+### 9.4 Contoh Angka
+
+**Contoh 4 — rate plan nett + charge folio "++" (R41, R45; reservasi uji LIK-03):**
+Deluxe rate plan nett Rp1.210.000/malam (2 malam, Senin–Rabu, tidak kena musim):
+
+| Komponen | Hitungan | Jumlah |
+|----------|----------|--------|
+| 2 malam nett | 2 × Rp1.210.000 | Rp2.420.000 |
+| Laundry | 1 × Rp50.000 | Rp50.000 |
+| Minibar | 2 × Rp25.000 | Rp50.000 |
+| Subtotal campuran (DPP efektif) | 2.000.000 (dipecah dari nett) + 100.000 | **Rp2.100.000** |
+| Service charge 10% | 10% × 2.100.000 | **Rp210.000** |
+| PBJT 10% | 10% × (2.100.000 + 210.000) | **Rp231.000** |
+| **Total ditagih** | | **Rp2.541.000** |
+
+Pemecahan mundur rate plan nett: 1.210.000 ÷ 1,21 = DPP 1.000.000, service 100.000,
+PBJT 110.000 per malam. Jurnal saat invoice diposting:
+
+| Akun | Debit | Kredit |
+|------|------:|-------:|
+| 11210010 Piutang Usaha | 2.541.000 | |
+| Pendapatan kamar | | 2.000.000 |
+| Pendapatan lain (laundry, minibar) | | 100.000 |
+| 21220020 Hutang Service Charge | | 210.000 |
+| 21220010 Hutang PBJT | | 231.000 |
+| **Jumlah** | **2.541.000** | **2.541.000** |
+
+**Contoh 5 — nett kena musim (R45):** akhir pekan +20% pada rate plan nett:
+1.210.000 × 1,2 = **Rp1.452.000 nett** = DPP 1.200.000 + service 120.000 + PBJT 132.000.
+Musim mengubah harga jual, pemecahan pajaknya mengikuti.
+
+### 9.5 Di Luar Cakupan (bagian ini)
+
+- Night audit (penguncian tanggal charge) — Pertemuan 5; R40 bisa berlaku penuh nanti.
+- Penyetoran PBJT ke pemda dan pembagian service charge ke karyawan (jurnal lanjutan).
+- DP / uang muka dan pembayaran parsial — Pertemuan 5.
+- Faktur pajak PPN — PBJT adalah pajak daerah, bukan PPN.
+
+### 9.6 Kriteria Selesai (bagian ini)
+
+- [x] Ringkasan reservasi menampilkan Subtotal (DPP), Service, PBJT, Total — dan untuk
+      rate plan nett pecahannya tetap muncul terpisah (cocok Rp2.541.000 di Contoh 4;
+      terverifikasi di instance, 15 Des 2026).
+- [x] Invoice dari tombol Buat Invoice berisi satu baris per malam + satu baris per charge,
+      dengan pajak dari `account.tax` (service memengaruhi dasar PBJT).
+- [x] Jurnal invoice seimbang dan cocok dengan hitungan manual sampai rupiah — dibuktikan
+      di `docs/akuntansi/lik-03.md`.
+- [x] Invoice kedua (setelah charge susulan) hanya berisi charge baru — R43 teruji di
+      instance (INV/2026/00002 = 1 baris minibar, 60.500) dan unit test.
+- [x] Charge di reservasi Dibatalkan/No-show ditolak; baris yang sudah ditagih tidak bisa
+      diubah/dihapus; hapus charge oleh non-Manager ditolak — R37–R39 teruji.
+- [x] Seluruh unit test folio/pajak hijau: `0 failed, 0 error(s) of 163 tests`
+      (15 Des 2026), termasuk `test_folio_invoice.py`.

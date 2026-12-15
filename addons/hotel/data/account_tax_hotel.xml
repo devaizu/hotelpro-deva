@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Pajak hotel "++" (Pertemuan 4, LIK-03 varian A harga nett).
+        Tarif pajak TIDAK ditulis di kode Python: mesin pajak Odoo
+        (account.tax) yang menghitung.
+
+        Urutan "++":
+        1. Service Charge 10% (urutan 10) dengan include_base_amount=True
+           sehingga memengaruhi dasar pajak berikutnya;
+        2. PBJT 10% (urutan 20) dengan is_base_affected=True sehingga
+           dasarnya = harga + service charge (total pungutan 21%).
+
+        Versi (nett): sama, tetapi price_include=True — harga jual sudah
+        termasuk pajak, Odoo memecah mundur menjadi DPP + service + PBJT.
+    -->
+    <data noupdate="1">
+
+        <!-- Grup pajak agar invoice menampilkan service charge dan PBJT
+             sebagai dua baris ringkasan terpisah -->
+        <record id="tax_group_service_charge" model="account.tax.group">
+            <field name="name">Service Charge Hotel</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="sequence">10</field>
+        </record>
+        <record id="tax_group_pbjt" model="account.tax.group">
+            <field name="name">PBJT Hotel</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="sequence">20</field>
+        </record>
+
+        <!-- Akun kewajiban: uang pungutan hotel yang bukan milik hotel -->
+        <record id="acc_hutang_pbjt" model="account.account">
+            <field name="code">21220010</field>
+            <field name="name">Hutang PBJT</field>
+            <field name="account_type">liability_current</field>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+        </record>
+        <record id="acc_hutang_service_charge" model="account.account">
+            <field name="code">21220020</field>
+            <field name="name">Hutang Service Charge</field>
+            <field name="account_type">liability_current</field>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+        </record>
+
+        <!-- ============ Pajak "++" (harga belum termasuk pajak) ============ -->
+
+        <record id="tax_service_charge_10" model="account.tax">
+            <field name="name">Service Charge 10%</field>
+            <field name="description">SC</field>
+            <field name="type_tax_use">sale</field>
+            <field name="amount_type">percent</field>
+            <field name="amount">10</field>
+            <field name="sequence">10</field>
+            <field name="tax_group_id" ref="tax_group_service_charge"/>
+            <field name="include_base_amount" eval="True"/>
+            <field name="hotel_is_service_charge" eval="True"/>
+            <field name="invoice_repartition_line_ids" eval="[(5, 0, 0),
+                (0, 0, dict(repartition_type='base', factor_percent=100)),
+                (0, 0, dict(repartition_type='tax', factor_percent=100, account_id=ref('acc_hutang_service_charge'))),
+            ]"/>
+            <field name="refund_repartition_line_ids" eval="[(5, 0, 0),
+                (0, 0, dict(repartition_type='base', factor_percent=100)),
+                (0, 0, dict(repartition_type='tax', factor_percent=100, account_id=ref('acc_hutang_service_charge'))),
+            ]"/>
+            <field name="company_id" ref="base.main_company"/>
+        </record>
+
+        <record id="tax_pbjt_10" model="account.tax">
+            <field name="name">PBJT Perhotelan 10%</field>
+            <field name="description">PBJT</field>
+            <field name="type_tax_use">sale</field>
+            <field name="amount_type">percent</field>
+            <field name="amount">10</field>
+            <field name="sequence">20</field>
+            <field name="tax_group_id" ref="tax_group_pbjt"/>
+            <field name="is_base_affected" eval="True"/>
+            <field name="invoice_repartition_line_ids" eval="[(5, 0, 0),
+                (0, 0, dict(repartition_type='base', factor_percent=100)),
+                (0, 0, dict(repartition_type='tax', factor_percent=100, account_id=ref('acc_hutang_pbjt'))),
+            ]"/>
+            <field name="refund_repartition_line_ids" eval="[(5, 0, 0),
+                (0, 0, dict(repartition_type='base', factor_percent=100)),
+                (0, 0, dict(repartition_type='tax', factor_percent=100, account_id=ref('acc_hutang_pbjt'))),
+            ]"/>
+            <field name="company_id" ref="base.main_company"/>
+        </record>
+
+        <!-- ===== Varian A: versi nett (harga sudah termasuk pajak) ===== -->
+
+        <record id="tax_service_charge_10_incl" model="account.tax">
+            <field name="name">Service Charge 10% (Termasuk Harga)</field>
+            <field name="description">SC Nett</field>
+            <field name="type_tax_use">sale</field>
+            <field name="amount_type">percent</field>
+            <field name="amount">10</field>
+            <field name="sequence">10</field>
+            <field name="tax_group_id" ref="tax_group_service_charge"/>
+            <field name="price_include_override">tax_included</field>
+            <field name="include_base_amount" eval="True"/>
+            <field name="hotel_is_service_charge" eval="True"/>
+            <field name="invoice_repartition_line_ids" eval="[(5, 0, 0),
+                (0, 0, dict(repartition_type='base', factor_percent=100)),
+                (0, 0, dict(repartition_type='tax', factor_percent=100, account_id=ref('acc_hutang_service_charge'))),
+            ]"/>
+            <field name="refund_repartition_line_ids" eval="[(5, 0, 0),
+                (0, 0, dict(repartition_type='base', factor_percent=100)),
+                (0, 0, dict(repartition_type='tax', factor_percent=100, account_id=ref('acc_hutang_service_charge'))),
+            ]"/>
+            <field name="company_id" ref="base.main_company"/>
+        </record>
+
+        <record id="tax_pbjt_10_incl" model="account.tax">
+            <field name="name">PBJT Perhotelan 10% (Termasuk Harga)</field>
+            <field name="description">PBJT Nett</field>
+            <field name="type_tax_use">sale</field>
+            <field name="amount_type">percent</field>
+            <field name="amount">10</field>
+            <field name="sequence">20</field>
+            <field name="tax_group_id" ref="tax_group_pbjt"/>
+            <field name="price_include_override">tax_included</field>
+            <field name="is_base_affected" eval="True"/>
+            <field name="invoice_repartition_line_ids" eval="[(5, 0, 0),
+                (0, 0, dict(repartition_type='base', factor_percent=100)),
+                (0, 0, dict(repartition_type='tax', factor_percent=100, account_id=ref('acc_hutang_pbjt'))),
+            ]"/>
+            <field name="refund_repartition_line_ids" eval="[(5, 0, 0),
+                (0, 0, dict(repartition_type='base', factor_percent=100)),
+                (0, 0, dict(repartition_type='tax', factor_percent=100, account_id=ref('acc_hutang_pbjt'))),
+            ]"/>
+            <field name="company_id" ref="base.main_company"/>
+        </record>
+
+    </data>
+</odoo>

@@ -20,6 +20,10 @@
                             invisible="state not in ('pending', 'confirmed')"/>
                     <button name="action_no_show" type="object" string="No-show"
                             invisible="state not in ('pending', 'confirmed')"/>
+                    <!-- Buat Invoice: R42-R44 dicek di method, bukan di tombol -->
+                    <button name="action_create_invoice" type="object"
+                            string="Buat Invoice" class="btn-primary"
+                            invisible="state not in ('confirmed', 'check_in', 'checked_out')"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
@@ -54,6 +58,10 @@
                             </div>
                             <field name="extra_charge_amount"/>
                             <field name="total_amount"/>
+                            <field name="amount_untaxed" string="Subtotal (DPP)"/>
+                            <field name="service_charge_amount"/>
+                            <field name="pbjt_amount"/>
+                            <field name="grand_total" class="fw-bold"/>
                         </group>
                     </group>
                     <notebook>
@@ -63,6 +71,20 @@
                                     <field name="date"/>
                                     <field name="rate"/>
                                     <field name="rate_source"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Folio (Charge Tambahan)">
+                            <field name="folio_line_ids">
+                                <list editable="bottom">
+                                    <field name="date"/>
+                                    <field name="category"/>
+                                    <field name="product_id"/>
+                                    <field name="quantity"/>
+                                    <field name="price_unit"/>
+                                    <field name="amount"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="invoiced" readonly="1"/>
                                 </list>
                             </field>
                         </page>

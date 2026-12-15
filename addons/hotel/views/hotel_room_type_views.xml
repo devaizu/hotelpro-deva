@@ -18,6 +18,7 @@
                             <field name="base_rate"/>
                             <field name="extra_adult_charge"/>
                             <field name="extra_child_charge"/>
+                            <field name="product_id"/>
                         </group>
                     </group>
                     <notebook>

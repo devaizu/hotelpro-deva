@@ -28,6 +28,29 @@ class HotelRatePlan(models.Model):
     )
     base_rate = fields.Monetary(string='Tarif Dasar', required=True)
     is_default = fields.Boolean(string='Default')
+    is_net_price = fields.Boolean(
+        string='Harga Nett',
+        help='Varian A (LIK-03): tarif rate plan ini SUDAH termasuk '
+             'service charge dan PBJT (mis. Rp1.210.000 nett). Sistem '
+             'memecah mundur: DPP = tarif ÷ (1 + tarif pajak gabungan). '
+             'Wajib memakai pajak versi "Termasuk Harga".')
+    tax_ids = fields.Many2many(
+        'account.tax',
+        relation='hotel_rate_plan_tax_rel',
+        string='Pajak Malam',
+        domain=[('type_tax_use', '=', 'sale')],
+        default=lambda self: self._default_tax_ids(),
+        help='Pajak yang dikenakan pada tarif malam, dihitung mesin pajak '
+             'Odoo (account.tax). Urutan service charge (memengaruhi dasar '
+             'pajak berikutnya) dulu, baru PBJT — total pungutan 21%, '
+             'bukan 20%. Tarif tidak ditulis di kode (R40-R41).')
+
+    @api.model
+    def _default_tax_ids(self):
+        taxes = self.env['account.tax']
+        for xmlid in ('hotel.tax_service_charge_10', 'hotel.tax_pbjt_10'):
+            taxes |= self.env.ref(xmlid, raise_if_not_found=False)
+        return taxes
 
     season_ids = fields.One2many(
         'hotel.rate.season', 'rate_plan_id', string='Musim Tarif')
@@ -49,6 +72,21 @@ class HotelRatePlan(models.Model):
                     'Hanya boleh satu rate plan default per tipe kamar. '
                     'Matikan penanda default di rate plan lain terlebih dahulu.'
                 )
+
+    @api.constrains('is_net_price', 'tax_ids')
+    def _check_net_price_taxes(self):
+        """R45: rate plan nett wajib memakai pajak versi "Termasuk Harga"
+        (price_include), supaya DPP, service, dan PBJT dipecah mundur
+        dari harga jual — bukan ditambahkan di atasnya."""
+        for plan in self:
+            if not plan.is_net_price:
+                continue
+            wrong = plan.tax_ids.filtered(lambda t: not t.price_include)
+            if wrong:
+                raise ValidationError(
+                    'Rate plan nett harus memakai pajak versi "Termasuk '
+                    'Harga". Pajak berikut masih memungut di atas tarif: '
+                    '%s.' % ', '.join(wrong.mapped('name')))
 
     # ---------------------------------------------------------------
     # Copy sebagai rate plan baru

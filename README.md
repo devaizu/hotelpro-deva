@@ -44,6 +44,11 @@ docker compose run --rm odoo odoo -d hotelpro -u hotel --stop-after-init
 ```
 
 > Ganti `hotelpro` dengan nama database kerja kamu.
+>
+> **Catatan (sejak Pertemuan 4):** modul `hotel` kini bergantung pada `account`
+> (invoice & jurnal). Di database yang sudah lama terinstal, perbarui dengan
+> `-i account,hotel` sekali agar dependensi barunya ikut terinstal; database
+> baru tidak perlu karena `-i hotel` otomatis memasang `account`.
 
 ## Menjalankan unit test
 
@@ -53,6 +58,10 @@ Test dijalankan di **database uji tersendiri** (`hotelpro-test`), bukan database
 docker compose run --rm odoo odoo -d hotelpro-test -i hotel \
   --test-tags /hotel --stop-after-init --log-level=test
 ```
+
+> Di Windows Git Bash, `/hotel` bisa berubah menjadi path Windows
+> (`C:/Program Files/Git/hotel`) sehingga tag test tidak dikenali.
+> Jalankan dari PowerShell, atau awali dengan `MSYS_NO_PATHCONV=1`.
 
 Cara membaca hasilnya di log:
 

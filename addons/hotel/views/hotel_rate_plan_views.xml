@@ -22,8 +22,13 @@
                             <field name="meal_package"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="base_rate"/>
+                            <field name="is_net_price"/>
                             <field name="is_default"/>
                         </group>
+                    </group>
+                    <group string="Pajak (mesin pajak Odoo)">
+                        <field name="tax_ids" nolabel="1"
+                               widget="many2many_tags"/>
                     </group>
                     <notebook>
                         <page string="Musim Tarif">

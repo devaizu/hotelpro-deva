@@ -12,6 +12,12 @@ class HotelRoomType(models.Model):
 
     name = fields.Char(string='Nama', required=True)
     code = fields.Char(string='Kode', required=True)
+    product_id = fields.Many2one(
+        'product.product', string='Produk Kamar',
+        ondelete='restrict',
+        help='Produk yang mewakili jasa menginap tipe kamar ini pada '
+             'invoice — menentukan akun pendapatan baris malam. Wajib '
+             'diisi sebelum Buat Invoice.')
     base_occupancy = fields.Integer(
         string='Kapasitas Bawaan',
         required=True,

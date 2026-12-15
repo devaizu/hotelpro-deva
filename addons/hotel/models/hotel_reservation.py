@@ -87,7 +87,36 @@ class HotelReservation(models.Model):
     total_amount = fields.Monetary(
         string='Grand Total',
         compute='_compute_total_amount',
-        store=True)
+        store=True,
+        help='Pra-pajak: Subtotal Kamar - Diskon + Biaya Tamu Tambahan.')
+    folio_line_ids = fields.One2many(
+        'hotel.folio.line', 'reservation_id', string='Baris Folio')
+    amount_untaxed = fields.Monetary(
+        string='Subtotal (DPP)',
+        compute='_compute_tax_summary',
+        store=True,
+        help='Dasar Pengenaan Pajak seluruh tagihan: tarif kamar setelah '
+             'diskon, biaya tamu tambahan, dan baris folio. Untuk rate plan '
+             'nett, DPP hasil pemecahan mundur dari harga jual (R45).')
+    service_charge_amount = fields.Monetary(
+        string='Service Charge',
+        compute='_compute_tax_summary',
+        store=True,
+        help='Pungutan service charge (kewajiban ke karyawan), dipisahkan '
+             'lewat penanda hotel_is_service_charge pada account.tax.')
+    pbjt_amount = fields.Monetary(
+        string='PBJT',
+        compute='_compute_tax_summary',
+        store=True,
+        help='Pajak Barang dan Jasa Tertentu atas jasa perhotelan '
+             '(kewajiban ke pemda). Dihitung dari DPP + service charge '
+             'oleh mesin pajak Odoo (R41).')
+    grand_total = fields.Monetary(
+        string='Total Ditagih',
+        compute='_compute_tax_summary',
+        store=True,
+        help='DPP + Service Charge + PBJT + baris folio — jumlah yang '
+             'masuk invoice.')
 
     # ---------------------------------------------------------------
     # Hitungan tarif
@@ -174,6 +203,75 @@ class HotelReservation(models.Model):
                 reservation.room_subtotal
                 - reservation.discount_amount
                 + reservation.extra_charge_amount)
+
+    # ---------------------------------------------------------------
+    # Ringkasan pajak "++" (R40-R45): mesin pajak Odoo yang menghitung
+    # ---------------------------------------------------------------
+
+    def _tax_breakdown(self, amount, taxes):
+        """DPP + service + PBJT dari satu kelompok baris, via
+        taxes.compute_all() milik Odoo. Service dipisahkan dari PBJT
+        dengan penanda hotel_is_service_charge — bukan nama/tarif."""
+        self.ensure_one()
+        result = taxes.compute_all(
+            amount,
+            currency=self.currency_id,
+            handle_price_include=True,
+        )
+        service = pbjt = 0.0
+        for tax_line in result['taxes']:
+            tax = self.env['account.tax'].browse(tax_line['id'])
+            if tax.hotel_is_service_charge:
+                service += tax_line['amount']
+            else:
+                pbjt += tax_line['amount']
+        return result['total_excluded'], service, pbjt
+
+    @api.depends('room_subtotal', 'discount_amount', 'extra_charge_amount',
+                 'rate_plan_id', 'rate_plan_id.tax_ids',
+                 'folio_line_ids', 'folio_line_ids.amount',
+                 'folio_line_ids.tax_ids')
+    def _compute_tax_summary(self):
+        """Subtotal (DPP), Service, PBJT, dan Total Ditagih.
+
+        Kelompok baris yang dihitung:
+        - kamar: tarif semua malam dikurangi diskon (diskon mengurangi DPP
+          SEBELUM pajak), dikenakan pajak rate plan;
+        - biaya tamu tambahan: dikenakan pajak rate plan yang sama;
+        - tiap baris folio: dikenakan pajak produknya masing-masing (R40).
+        """
+        for reservation in self:
+            plan_taxes = reservation.rate_plan_id.tax_ids
+            untaxed = service = pbjt = 0.0
+            if plan_taxes:
+                room_base, svc, pj = reservation._tax_breakdown(
+                    reservation.room_subtotal - reservation.discount_amount,
+                    plan_taxes)
+                untaxed += room_base
+                service += svc
+                pbjt += pj
+                extra_base, svc, pj = reservation._tax_breakdown(
+                    reservation.extra_charge_amount, plan_taxes)
+                untaxed += extra_base
+                service += svc
+                pbjt += pj
+            for line in reservation.folio_line_ids:
+                if not line.tax_ids:
+                    untaxed += line.amount
+                    continue
+                line_base, svc, pj = reservation._tax_breakdown(
+                    line.amount, line.tax_ids)
+                untaxed += line_base
+                service += svc
+                pbjt += pj
+            reservation.amount_untaxed = reservation.currency_id.round(untaxed)
+            reservation.service_charge_amount = reservation.currency_id.round(
+                service)
+            reservation.pbjt_amount = reservation.currency_id.round(pbjt)
+            reservation.grand_total = reservation.currency_id.round(
+                reservation.amount_untaxed
+                + reservation.service_charge_amount
+                + reservation.pbjt_amount)
 
     # ---------------------------------------------------------------
     # Sinkronisasi baris malam
@@ -325,6 +423,127 @@ class HotelReservation(models.Model):
         """No-show: hanya dari Pending atau Confirmed."""
         self._assert_state(('pending', 'confirmed'), 'No-show')
         self.write({'state': 'no_show'})
+
+    # ---------------------------------------------------------------
+    # Folio -> Invoice -> Jurnal (R42-R44, Pertemuan 4)
+    # ---------------------------------------------------------------
+
+    invoice_ids = fields.Many2many(
+        'account.move',
+        relation='hotel_reservation_invoice_rel',
+        string='Invoice',
+        copy=False,
+        help='Invoice yang dibuat dari folio reservasi ini.')
+
+    def _product_income_account(self, product):
+        """Akun pendapatan untuk satu produk pada invoice."""
+        self.ensure_one()
+        accounts = product._get_product_accounts()
+        account = accounts.get('income')
+        if not account:
+            raise ValidationError(
+                'Produk %s belum memiliki akun pendapatan. Isi akun '
+                'pendapatan pada produk atau kategorinya.' % product.display_name)
+        return account
+
+    def _invoice_line_vals(self, product, taxes, quantity, price_unit,
+                           description):
+        """Satu baris invoice: produk menentukan akun pendapatan, pajak
+        dari parameter (rate plan untuk malam/diskon/biaya tamu, produk
+        untuk baris folio) — mesin pajak Odoo yang menghitung (R40)."""
+        self.ensure_one()
+        return {
+            'product_id': product.id,
+            'name': description,
+            'quantity': quantity,
+            'price_unit': price_unit,
+            'account_id': self._product_income_account(product).id,
+            'tax_ids': [(6, 0, taxes.ids)],
+        }
+
+    def action_create_invoice(self):
+        """Tombol Buat Invoice (bacaan Pertemuan 4 bagian 6):
+
+        1. R42: tolak Pending, Dibatalkan, No-show.
+        2. Susun baris dari malam + folio yang BELUM ditagih (R43):
+           satu baris per malam, satu baris diskon negatif, satu baris
+           biaya tamu tambahan, satu baris per charge folio.
+        3. Buat account.move out_invoice (pihak ditagih; tamu korporat
+           menyusul di Pertemuan 5 — untuk sekarang tamu reservasi).
+        4. R43: tandai semua baris yang ditagih invoiced = True supaya
+           tombol berikutnya hanya mengambil baris baru.
+        5. Posting invoice — jurnal terbentuk (R44).
+        6. Pemakaian DP yang belum terpakai: Pertemuan 5.
+        """
+        self._assert_state(
+            ('confirmed', 'check_in', 'checked_out'), 'Buat Invoice')
+        created = self.env['account.move']
+        for reservation in self:
+            nights = reservation.night_ids.filtered(lambda n: not n.invoiced)
+            folio_lines = reservation.folio_line_ids.filtered(
+                lambda l: not l.invoiced)
+            if not nights and not folio_lines:
+                raise ValidationError(
+                    'Semua baris %s sudah ditagih. Tidak ada baris baru '
+                    'untuk diinvoice.' % reservation.name)
+            product = reservation.room_type_id.product_id
+            if not product:
+                raise ValidationError(
+                    'Tipe kamar %s belum memiliki produk kamar — wajib '
+                    'diisi sebelum Buat Invoice.'
+                    % reservation.room_type_id.name)
+            plan_taxes = reservation.rate_plan_id.tax_ids
+
+            line_vals = []
+            for night in nights:
+                line_vals.append(reservation._invoice_line_vals(
+                    product, plan_taxes, 1, night.rate,
+                    '%s — malam %s' % (
+                        reservation.room_type_id.name,
+                        night.date.strftime('%d %b %Y'))))
+            if reservation.discount_amount:
+                line_vals.append(reservation._invoice_line_vals(
+                    product, plan_taxes, 1,
+                    -reservation.discount_amount,
+                    'Diskon menginap panjang %s%%' % reservation.discount_percent))
+            if reservation.extra_charge_amount:
+                line_vals.append(reservation._invoice_line_vals(
+                    product, plan_taxes, 1,
+                    reservation.extra_charge_amount,
+                    'Biaya tamu tambahan (%s malam)' % len(reservation.night_ids)))
+            for folio in folio_lines:
+                line_vals.append(reservation._invoice_line_vals(
+                    folio.product_id, folio.tax_ids, folio.quantity,
+                    folio.price_unit, folio.product_id.display_name))
+
+            # Langkah 3: invoice ke pihak yang ditagih
+            move = self.env['account.move'].create({
+                'move_type': 'out_invoice',
+                'partner_id': reservation.partner_id.id,
+                'invoice_date': fields.Date.context_today(self),
+                'ref': reservation.name,
+                'invoice_line_ids': [(0, 0, vals) for vals in line_vals],
+            })
+            # Langkah 5: posting — jurnal terbentuk (R44)
+            move.action_post()
+            # Langkah 4: tandai baris yang sudah masuk invoice (R43).
+            # sudo(): penandaan ini operasi sistem dari tombol, bukan
+            # editan pengguna — baris malam memang hanya-baca di UI
+            # (pola sama dengan _sync_nights). Penjaga R38 tetap
+            # berlaku karena tetap melewati write() model.
+            nights.sudo().write({'invoiced': True})
+            folio_lines.sudo().write({'invoiced': True})
+            reservation.invoice_ids = [(4, move.id)]
+            created |= move
+        # Buka invoice terakhir yang dibuat
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Invoice',
+            'res_model': 'account.move',
+            'res_id': created[:1].id,
+            'view_mode': 'form',
+            'target': 'current',
+        }
 
     # ---------------------------------------------------------------
     # Ketersediaan / anti double booking (Kelompok 7, R29-R36)
@@ -575,6 +794,29 @@ class HotelReservationNight(models.Model):
         help='Dari mana tarif malam ini berasal — untuk menjelaskan '
              'rincian harga ke tamu.',
     )
+    invoiced = fields.Boolean(
+        string='Sudah Ditagih',
+        default=False,
+        copy=False,
+        help='Diisi True oleh tombol Buat Invoice. Malam yang sudah '
+             'ditagih tidak boleh diubah atau dihapus (aturan R38).')
+
+    def write(self, vals):
+        """R38 untuk baris malam: yang sudah ditagih bersifat tetap;
+        satu-satunya field yang boleh berubah adalah penanda invoiced
+        (diisi action_create_invoice)."""
+        if self.filtered('invoiced') and set(vals) != {'invoiced'}:
+            raise ValidationError(
+                'Baris malam yang sudah ditagih tidak boleh diubah.')
+        return super().write(vals)
+
+    def unlink(self):
+        """R38 untuk baris malam: yang sudah ditagih tidak boleh dihapus.
+        Baris belum ditagih dikelola _sync_nights (sinkronisasi tanggal)."""
+        if self.filtered('invoiced'):
+            raise ValidationError(
+                'Baris malam yang sudah ditagih tidak boleh dihapus.')
+        return super().unlink()
 
     _sql_constraints = [
         (

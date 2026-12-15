@@ -17,3 +17,4 @@ from . import test_detail_availability
 from . import test_hotel_user
 from . import test_available_rooms
 from . import test_broken_room
+from . import test_folio_invoice

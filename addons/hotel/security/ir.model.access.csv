@@ -24,3 +24,8 @@ access_hotel_reservation_night_reception,hotel.reservation.night resepsionis,mod
 access_hotel_reservation_night_manager,hotel.reservation.night manajer,model_hotel_reservation_night,hotel.group_manager,1,0,0,0
 access_hotel_reservation_night_account,hotel.reservation.night akuntansi,model_hotel_reservation_night,hotel.group_account,1,0,0,0
 access_hotel_change_password_manager,hotel.change.password.wizard manajer,model_hotel_change_password_wizard,hotel.group_manager,1,1,1,1
+access_hotel_folio_line_reception,hotel.folio.line resepsionis,model_hotel_folio_line,hotel.group_reception,1,1,1,0
+access_hotel_folio_line_manager,hotel.folio.line manajer,model_hotel_folio_line,hotel.group_manager,1,1,1,1
+access_hotel_folio_line_account,hotel.folio.line akuntansi,model_hotel_folio_line,hotel.group_account,1,0,0,0
+access_hotel_room_account,hotel.room akuntansi,model_hotel_room,hotel.group_account,1,0,0,0
+access_hotel_room_closure_account,hotel.room.closure akuntansi,model_hotel_room_closure,hotel.group_account,1,0,0,0
