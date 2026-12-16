@@ -130,7 +130,7 @@ Tagihan di luar tarif malam (laundry, minibar, restoran, early check-in, late ch
 | id | — | integer | PK |
 | reservation_id | `reservation_id` | Many2one → hotel.reservation | Wajib; ondelete restrict. Hanya reservasi terbuka (Pending/Confirmed/Check-in) — R37 |
 | date | `date` | Date | Tanggal charge; default hari ini |
-| category | `category` | Selection | `laundry` / `minibar` / `restaurant` / `early_checkin` / `late_checkout` / `damage` / `other` |
+| category | `category` | Selection | `laundry` / `minibar` / `restaurant` / `early_checkin` / `late_checkout` / `no_show` / `damage` / `other` |
 | product_id | `product_id` | Many2one → product.product | Wajib; produk menentukan akun pendapatan **dan** pajak baris ini |
 | quantity | `quantity` | Float | Qty, wajib > 0 |
 | price_unit | `price_unit` | Monetary | Harga satuan, tidak boleh negatif |

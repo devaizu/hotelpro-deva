@@ -22,6 +22,12 @@ class ResCompany(models.Model):
             'hotel.product_late_checkout', raise_if_not_found=False),
         help='Produk untuk charge denda late check-out — pajaknya '
              'menentukan pajak denda (harus pajak "++" hotel).')
+    hotel_no_show_product_id = fields.Many2one(
+        'product.product', string='Produk Denda No-show',
+        default=lambda self: self.env.ref(
+            'hotel.product_no_show', raise_if_not_found=False),
+        help='Produk untuk charge denda no-show saat night audit — '
+             'pajaknya menentukan pajak denda (pajak "++" hotel).')
 
 
 class ResConfigSettings(models.TransientModel):
@@ -33,3 +39,5 @@ class ResConfigSettings(models.TransientModel):
         related='company_id.hotel_checkout_hour', readonly=False)
     hotel_late_checkout_product_id = fields.Many2one(
         related='company_id.hotel_late_checkout_product_id', readonly=False)
+    hotel_no_show_product_id = fields.Many2one(
+        related='company_id.hotel_no_show_product_id', readonly=False)

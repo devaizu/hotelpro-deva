@@ -28,6 +28,7 @@ class HotelFolioLine(models.Model):
             ('restaurant', 'Restoran'),
             ('early_checkin', 'Early Check-in'),
             ('late_checkout', 'Late Check-out'),
+            ('no_show', 'Denda No-show'),
             ('damage', 'Kerusakan'),
             ('other', 'Lain-lain'),
         ],

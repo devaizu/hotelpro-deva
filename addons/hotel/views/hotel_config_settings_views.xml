@@ -26,6 +26,7 @@
                                 <div class="content-group">
                                     <field name="hotel_checkout_hour"/>
                                     <field name="hotel_late_checkout_product_id"/>
+                                    <field name="hotel_no_show_product_id"/>
                                 </div>
                             </div>
                         </setting>

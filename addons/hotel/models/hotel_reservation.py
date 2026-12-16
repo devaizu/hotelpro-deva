@@ -509,6 +509,38 @@ class HotelReservation(models.Model):
                                 self.currency_id.format(price)))
         return folio
 
+    def _apply_no_show_charge(self):
+        """R56: charge 1 malam saat reservasi ditandai No-show oleh
+        night audit. Besaran = tarif malam pertama reservasi (baris
+        hotel.reservation.night tanggal check-in — ikut override/musim
+        dan rate plan nett). Pajak dari produk denda perusahaan (R40).
+        Dipanggil SEBELUM action_no_show() agar R37 lolos; dipanggil
+        hanya untuk reservasi yang saat audit baru berubah menjadi
+        No-show — no-show manual sebelum audit tidak di-charge ulang."""
+        self.ensure_one()
+        product = self.company_id.hotel_no_show_product_id
+        if not product:
+            raise ValidationError(
+                'Produk Denda No-show belum diisi di konfigurasi hotel '
+                '— wajib diisi agar denda berpajak dengan benar.')
+        if not self.night_ids:
+            return None
+        first_night = min(self.night_ids, key=lambda n: n.date)
+        price = self.currency_id.round(first_night.rate)
+        folio = self.env['hotel.folio.line'].create({
+            'reservation_id': self.id,
+            'date': fields.Date.context_today(self),
+            'category': 'no_show',
+            'product_id': product.id,
+            'quantity': 1,
+            'price_unit': price,
+        })
+        self.message_post(
+            body='Denda no-show 1 malam (%s): %s.' % (
+                first_night.date.strftime('%d %b %Y'),
+                self.currency_id.format(price)))
+        return folio
+
     def action_cancel(self):
         """Batal: hanya dari Pending atau Confirmed, sebelum check-in."""
         self._assert_state(('pending', 'confirmed'), 'Pembatalan')

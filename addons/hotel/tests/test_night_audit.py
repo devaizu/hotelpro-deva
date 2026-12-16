@@ -57,6 +57,17 @@ class TestNightAuditBase(TransactionCase):
             'base_rate': 600000,
             'is_default': True,
         })
+        # Produk denda no-show berpajak "++" - wajib untuk R56
+        cls.product_denda = cls.env['product.product'].create({
+            'name': 'Denda No-show (Test)',
+            'type': 'service',
+            'property_account_income_id': cls.acc_income.id,
+            'taxes_id': [(6, 0, [
+                cls.env.ref('hotel.tax_service_charge_10').id,
+                cls.env.ref('hotel.tax_pbjt_10').id,
+            ])],
+        })
+        cls.company.hotel_no_show_product_id = cls.product_denda
         cls.rooms = cls.env['hotel.room'].create([{
             'name': 'AUD-01', 'floor': 1, 'room_type_id': cls.deluxe.id,
         }, {
@@ -204,6 +215,89 @@ class TestNoShowOtomatis(TestNightAuditBase):
 
 
 @tagged('post_install', '-at_install')
+class TestNoShowCharge(TestNightAuditBase):
+    """R56: night audit menandai no-show -> hotel berhak charge 1 malam."""
+
+    def _buat_reservasi_no_show(self, plan=None):
+        res2 = self.Reservation.create({
+            'partner_id': self.tamu.id,
+            'room_type_id': self.deluxe.id,
+            'rate_plan_id': plan or self.plan.id,
+            'check_in': D_SELASA,
+            'check_out': D_RABU,
+            'adults': 1,
+            'company_id': self.company.id,
+        })
+        res2.action_confirm()
+        return res2
+
+    def test_charge_no_show_satu_malam_tarif_malam_pertama(self):
+        """Diketahui reservasi Confirmed check-in 15 Des belum datang.
+        Ketika hari 15 Des ditutup. Maka reservasi No-show DAN charge
+        1 malam sesuai tarif malam pertama (Rp600.000), kategori
+        no_show, pajak dari produk denda ("++"), tercatat di riwayat."""
+        res2 = self._buat_reservasi_no_show()
+        self._new_audit(D_SELASA).action_close()
+        self.assertEqual(res2.state, 'no_show')
+        folio = res2.folio_line_ids.filtered(
+            lambda l: l.category == 'no_show')
+        self.assertEqual(len(folio), 1)
+        self.assertEqual(folio.price_unit, 600000)  # 1 malam, bukan 2
+        self.assertEqual(folio.product_id, self.product_denda)
+        self.assertEqual(folio.tax_ids, self.product_denda.taxes_id)
+        self.assertIn('Denda no-show', ' '.join(
+            res2.message_ids.mapped('body')))
+
+    def test_charge_mengikuti_tarif_override_malam_pertama(self):
+        """Tarif malam pertama memakai override 15 Des = Rp750.000 -
+        denda ikut tarif itu, bukan tarif dasar."""
+        plan_override = self.env['hotel.rate.plan'].create({
+            'name': 'RO Audit Override',
+            'room_type_id': self.deluxe.id,
+            'base_rate': 600000,
+        })
+        self.env['hotel.rate.override'].create({
+            'rate_plan_id': plan_override.id,
+            'date': D_SELASA,
+            'fixed_rate': 750000,
+        })
+        res2 = self._buat_reservasi_no_show(plan_override)
+        self.assertEqual(
+            res2.night_ids.filtered(
+                lambda n: n.date == D_SELASA).rate, 750000)
+        self._new_audit(D_SELASA).action_close()
+        folio = res2.folio_line_ids.filtered(
+            lambda l: l.category == 'no_show')
+        self.assertEqual(len(folio), 1)
+        self.assertEqual(folio.price_unit, 750000)
+
+    def test_no_show_manual_sebelum_audit_tidak_dicharge_ulang(self):
+        """Reservasi yang sudah No-show manual (resepsionis) sebelum
+        audit tidak mendapat charge saat hari ditutup - hanya reservasi
+        yang SAAT AUDIT baru berubah menjadi No-show."""
+        res2 = self.Reservation.create({
+            'partner_id': self.tamu.id,
+            'room_type_id': self.deluxe.id,
+            'rate_plan_id': self.plan.id,
+            'check_in': D_SELASA,
+            'check_out': D_RABU,
+            'adults': 1,
+            'company_id': self.company.id,
+        })
+        res2.action_confirm()
+        res2.action_no_show()  # manual, sebelum audit
+        self._new_audit(D_SELASA).action_close()
+        self.assertFalse(res2.folio_line_ids.filtered(
+            lambda l: l.category == 'no_show'))
+
+    def test_denda_tanpa_produk_ditolak(self):
+        """Produk denda no-show wajib diisi di konfigurasi."""
+        res2 = self._buat_reservasi_no_show()
+        self.company.hotel_no_show_product_id = False
+        with self.assertRaises(ValidationError):
+            self._new_audit(D_SELASA).action_close()
+
+
 class TestSnapshotKpi(TestNightAuditBase):
     """Langkah 5 Tutup Hari: snapshot statistik = hitungan manual."""
 

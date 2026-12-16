@@ -19,7 +19,7 @@ Fase berikutnya: reservasi, siklus status, invoice & pajak.
         'security/ir.model.access.csv',
         'data/ir_sequence.xml',
         'data/account_tax_hotel.xml',
-        'data/hotel_product_late_checkout.xml',
+        'data/hotel_product_denda.xml',
         'views/hotel_room_type_views.xml',
         'views/hotel_reservation_views.xml',
         'views/hotel_night_audit_views.xml',

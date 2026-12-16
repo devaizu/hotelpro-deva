@@ -6,7 +6,7 @@ pajak "++").
 
 - **Modul**: `addons/hotel`
 - **Tanggal uji**: 16 Desember 2026
-- **Bukti**: test otomatis Odoo — `0 failed, 0 error(s) of 205 tests`
+- **Bukti**: test otomatis Odoo — `0 failed, 0 error(s) of 210 tests`
   (16 Des 2026). Perintah: `docker compose run --rm odoo odoo -d hotelpro-test
   -i hotel --test-enable --test-tags=/hotel --stop-after-init`
 - **Skenario uji apa yang membuktikan tamu tidak tertagih dua kali?** Skenario
@@ -45,6 +45,8 @@ pajak "++").
 | U-N4 | Reservasi Confirmed check-in ≤ hari audit belum datang | Hari itu ditutup | Menjadi No-show, stok kamar malam itu kembali tersedia (reservasi baru bisa dibuat); jumlah no-show tersimpan di snapshot | `test_calon_no_show_menjadi_no_show`, `test_stok_kembali_tersedia_setelah_no_show` | ☑ Lulus |
 | U-N5 | Hotel 3 kamar, malam 14 Des terisi 1 kamar @600.000 (semua aktif) | Hari 14 Des ditutup | Snapshot: tersedia 3, terisi 1, okupansi 33,3%, ADR 600.000, RevPAR 200.000 — cocok hitungan manual; kamar Perbaikan/Diblokir tidak dihitung tersedia | `test_snapshot_kpi_cocok_hitungan_manual`, `test_kamar_perbaikan_tidak_dihitung_tersedia` | ☑ Lulus |
 | U-N6 | Hari 14 Des sudah ditutup | Menutup 14 Des lagi | Ditolak — satu hari bisnis hanya bisa ditutup sekali (constraint unik tanggal + perusahaan) | `test_dua_kali_tutup_hari_sama_ditolak` | ☑ Lulus |
+| U-N7 | Reservasi Confirmed check-in 15 Des belum datang | Hari 15 Des ditutup | No-show **dan** charge 1 malam sesuai tarif malam pertama (Rp600.000; dengan override 15 Des = 750.000 → denda ikut 750.000), kategori Denda No-show, pajak "++" dari produk, tercatat di riwayat | `test_charge_no_show_satu_malam_tarif_malam_pertama`, `test_charge_mengikuti_tarif_override_malam_pertama` | ☑ Lulus |
+| U-N8 | Reservasi sudah No-show manual (resepsionis) sebelum audit | Hari ditutup | Tidak di-charge ulang — hanya no-show saat audit yang di-charge | `test_no_show_manual_sebelum_audit_tidak_dicharge_ulang` | ☑ Lulus |
 
 ## Varian A — Denda Late Check-out (jam hotel 12.00, tarif malam terakhir Rp600.000)
 
@@ -85,7 +87,7 @@ pajak "++").
 ## Kriteria Selesai
 
 - ☑ docs/PRD.md punya bagian Pembayaran, Korporat & Night Audit dengan aturan varian (R46–R55)
-- ☑ Skenario Diketahui–Ketika–Maka: 22 skenario (U-P1–U-P6, U-K1–U-K4, U-N1–U-N6, U-A1–U-A7) termasuk DP terjodohkan, invoice tidak dobel, tagihan korporat, kunci folio, audit berurutan, no-show, dan **2+ skenario varian dengan kasus batas** (U-A1 tepat jam batas, U-A2 tepat 3 jam)
+- ☑ Skenario Diketahui–Ketika–Maka: 24 skenario (U-P1–U-P6, U-K1–U-K4, U-N1–U-N8, U-A1–U-A7) termasuk DP terjodohkan, invoice tidak dobel, tagihan korporat, kunci folio, audit berurutan, no-show, dan **2+ skenario varian dengan kasus batas** (U-A1 tepat jam batas, U-A2 tepat 3 jam)
 - ☑ Unit test berjalan dan hasilnya dicatat: 205 test, 0 gagal (16 Des 2026)
 - ☑ Jurnal kasus varian: denda Rp300.000 → + service 30.000 + PBJT 33.000 = Rp363.000 masuk tagihan (Contoh 8 PRD); cocok hitungan manual
 - ☑ KPI satu hari (okupansi, ADR, RevPAR) dihitung manual dan cocok dengan sistem (U-N5)

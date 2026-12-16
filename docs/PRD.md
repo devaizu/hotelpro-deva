@@ -335,7 +335,7 @@ lebih dari 3 jam 100% — masuk folio kategori Late Check-out dan ikut pajak "++
 | `hotel.night.audit` (baru) | satu record per hari bisnis yang ditutup: audit_date, snapshot statistik (kamar tersedia/terisi, pendapatan kamar, okupansi, ADR, RevPAR), no_show_marked |
 | `product.product` (data) | "Denda Late Check-out" — pajaknya menentukan pajak denda (R40) |
 
-### 10.3 Aturan Bisnis (R46–R55, lanjutan R37–R45)
+### 10.3 Aturan Bisnis (R46–R56, lanjutan R37–R45)
 
 1. **R46 — DP dibulatkan ke atas ke ribuan**: `dp = ceil(hotel_dp_percent% ×
    grand_total / 1000) × 1000`, di-cap di grand total; `dp_due = dp − dibayar`
@@ -376,6 +376,14 @@ lebih dari 3 jam 100% — masuk folio kategori Late Check-out dan ikut pajak "++
     (charge folio kategori Late Check-out, dibuat sebelum status pindah):
     telat ≤ 3 jam = 50% tarif malam terakhir; > 3 jam (termasuk pulang
     keesokan hari) = 100%. Pajak denda mengikuti produk denda ("++").
+11. **R56 — Charge no-show**: reservasi yang saat night audit **baru
+    berubah** menjadi No-show dikenakan charge **1 malam** sesuai tarif
+    malam pertama reservasi (baris malam tanggal check-in — ikut
+    override/musim dan rate plan nett). Charge dibuat sebelum status
+    berubah (R37), kategori folio "Denda No-show", pajak dari produk
+    denda ("++"); reservasi yang sudah No-show manual sebelum audit
+    tidak di-charge ulang. Kelebihan DP tamu tampak sebagai kredit
+    piutang — pengembaliannya manual oleh Akuntansi.
 
 Rumus KPI (R54): okupansi = terisi ÷ tersedia × 100%; ADR = pendapatan
 kamar ÷ terisi; RevPAR = pendapatan kamar ÷ tersedia. Kamar tersedia =

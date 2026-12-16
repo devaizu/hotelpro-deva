@@ -116,6 +116,14 @@ Rate plan nett Rp1.210.000/malam × 2 malam + laundry 50.000 + minibar 2×25.000
 
 Pemecahan mundur nett: 1.210.000 ÷ 1,21 = DPP 1.000.000 + service 100.000 + PBJT 110.000 per malam.
 
+### Contoh Angka 5 (R56 — denda no-show)
+
+Reservasi 15–17 Des, tarif malam pertama Rp600.000 (override 15 Des =
+750.000 pada kasus lain → denda ikut 750.000). Saat audit 15 Des menandai
+No-show: charge **1 malam saja** Rp600.000, kategori Denda No-show, pajak
+"++" (+60.000 service +66.000 PBJT) → masuk tagihan **Rp726.000**. Reservasi
+yang sudah No-show manual sebelum audit: tanpa charge baru.
+
 ## Kelompok 9 — Pembayaran, Korporat & Night Audit (Pertemuan 5, LIK-04 varian A)
 
 | # | Aturan |
@@ -130,6 +138,7 @@ Pemecahan mundur nett: 1.210.000 ÷ 1,21 = DPP 1.000.000 + service 100.000 + PBJ
 | R53 | Tutup hari menolak tamu belum check-out; calon no-show (Pending/Confirmed, check-in ≤ hari audit) otomatis menjadi No-show — stok malam itu kembali tersedia. |
 | R54 | Tutup hari menyimpan snapshot okupansi/ADR/RevPAR (pendapatan kamar sebelum service & PBJT) dan mengunci folio bertanggal ≤ hari audit; charge terlambat dicatat dengan tanggal hari ini. |
 | R55 | **Varian A**: pulang lewat jam check-out hotel dikenakan denda otomatis (charge folio kategori Late Check-out, dibuat sebelum status berubah): ≤ 3 jam 50% tarif malam terakhir, > 3 jam 100%; pajak denda dari produk ("++", R40). |
+| R56 | No-show saat night audit: reservasi yang **saat audit** baru berubah menjadi No-show di-charge **1 malam** sesuai tarif malam pertama (baris malam check-in — ikut override/musim/nett); charge sebelum status berubah (R37), kategori folio "Denda No-show", pajak dari produk ("++"); no-show manual sebelum audit tidak di-charge ulang; kelebihan DP = kredit piutang, refund manual Akuntansi. |
 
 ### Contoh Angka 4 (wajib lulus sebagai test)
 

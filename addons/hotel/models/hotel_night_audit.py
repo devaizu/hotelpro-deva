@@ -212,8 +212,14 @@ class HotelNightAudit(models.Model):
                 'perpanjang dulu sebelum menutup hari %s.' % (
                     ', '.join(not_out.mapped('name')), audit_date))
 
-        # Langkah 4: calon no-show menjadi No-show - stoknya lepas
+        # Langkah 4: calon no-show menjadi No-show - stoknya lepas.
+        # R56: hotel berhak charge 1 malam - charge dibuat SEBELUM
+        # status berubah (R37 hanya mengizinkan charge di reservasi
+        # terbuka), memakai tarif malam pertama reservasi. Reservasi
+        # yang sudah No-show manual sebelum audit tidak di-charge ulang.
         no_shows = self._exception_no_show()
+        for reservation in no_shows:
+            reservation._apply_no_show_charge()
         no_shows.action_no_show()
 
         # Langkah 5: snapshot statistik + penutupan
