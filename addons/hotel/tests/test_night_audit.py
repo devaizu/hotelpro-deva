@@ -8,6 +8,10 @@ D_SENIN = date(2026, 12, 14)
 D_SELASA = date(2026, 12, 15)
 D_RABU = date(2026, 12, 16)
 
+# Momen check-out uji: sebelum jam check-out 12.00 (tanpa denda varian A)
+import datetime as _dt
+CHECKOUT_JAM_10 = _dt.datetime(2026, 12, 16, 10, 0, 0)
+
 
 @tagged('post_install', '-at_install')
 class TestNightAuditBase(TransactionCase):
@@ -115,7 +119,7 @@ class TestTutupHariRules(TestNightAuditBase):
         with self.assertRaises(ValidationError):
             self._new_audit(D_RABU).action_close()
         # Setelah tamu di-check-out-kan, hari 16 Des bisa ditutup
-        self.res.action_check_out()
+        self.res.action_check_out(CHECKOUT_JAM_10)
         self._new_audit(D_RABU).action_close()
         self.assertEqual(self.company.hotel_audit_date, D_RABU)
 

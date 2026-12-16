@@ -3,6 +3,13 @@
 from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase
 
+# Momen check-out uji: jam 09.00 pada tanggal check-out + 1 hari? Tidak -
+# uji lama memakai tanggal lalu; beri momen eksplisit sebelum jam 12.00
+# agar deterministik dan bebas denda late check-out (varian A).
+import datetime as _dt
+CHECKOUT_MOMEN = _dt.datetime(2026, 12, 10, 9, 0, 0)
+
+
 
 class TestHotelReservationState(TransactionCase):
     """Test siklus status: hanya perpindahan yang sah yang lolos (R16-R20).
@@ -66,7 +73,7 @@ class TestHotelReservationState(TransactionCase):
         res = self._create(room_id=self.room.id)
         res.action_confirm()
         res.action_check_in()
-        res.action_check_out()
+        res.action_check_out(CHECKOUT_MOMEN)
         self.assertEqual(res.state, 'checked_out')
         self.assertEqual(res.room_id.housekeeping_status, 'dirty')
 
@@ -110,15 +117,15 @@ class TestHotelReservationState(TransactionCase):
         """Bagian dari U11: tidak boleh melompati status."""
         res = self._create(room_id=self.room.id)
         with self.assertRaises(ValidationError):
-            res.action_check_out()
+            res.action_check_out(CHECKOUT_MOMEN)
 
     def test_check_out_dua_kali_ditolak(self):
         res = self._create(room_id=self.room.id)
         res.action_confirm()
         res.action_check_in()
-        res.action_check_out()
+        res.action_check_out(CHECKOUT_MOMEN)
         with self.assertRaises(ValidationError):
-            res.action_check_out()
+            res.action_check_out(CHECKOUT_MOMEN)
 
     def test_konfirmasi_setelah_batal_ditolak(self):
         """Status akhir tidak punya jalur keluar."""
@@ -146,7 +153,7 @@ class TestHotelReservationState(TransactionCase):
         res = self._create(room_id=self.room.id)
         res.action_confirm()
         res.action_check_in()
-        res.action_check_out()
+        res.action_check_out(CHECKOUT_MOMEN)
         with self.assertRaises(ValidationError) as ctx:
             res.check_in = date(2026, 12, 12)
         self.assertIn('sudah ditagihkan', str(ctx.exception))
@@ -159,6 +166,6 @@ class TestHotelReservationState(TransactionCase):
         res = self._create(room_id=self.room.id)
         res.action_confirm()
         res.action_check_in()
-        res.action_check_out()
+        res.action_check_out(CHECKOUT_MOMEN)
         with self.assertRaises(ValidationError):
             res.rate_plan_id = plan2

@@ -2,6 +2,13 @@ from datetime import date
 
 from odoo.tests import TransactionCase
 
+# Momen check-out uji: jam 09.00 pada tanggal check-out + 1 hari? Tidak -
+# uji lama memakai tanggal lalu; beri momen eksplisit sebelum jam 12.00
+# agar deterministik dan bebas denda late check-out (varian A).
+import datetime as _dt
+CHECKOUT_MOMEN = _dt.datetime(2026, 12, 10, 9, 0, 0)
+
+
 
 class TestRoomPlan(TransactionCase):
     """Room Plan: keterisian kamar saat ini untuk tampilan front office
@@ -63,7 +70,7 @@ class TestRoomPlan(TransactionCase):
         res = self._create_reservation()
         res.action_confirm()
         res.action_check_in()
-        res.action_check_out()
+        res.action_check_out(CHECKOUT_MOMEN)
         room = self.Room.browse(self.room.id)
         self.assertFalse(room.current_reservation_id)
         self.assertFalse(room.current_guest_names)

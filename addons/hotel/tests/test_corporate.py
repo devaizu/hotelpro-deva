@@ -7,6 +7,11 @@ from odoo.tests import TransactionCase, tagged
 D_SENIN = date(2026, 12, 14)
 D_RABU = date(2026, 12, 16)
 
+# Momen check-out uji: 16 Des jam 10.00 - sebelum jam check-out 12.00,
+# sehingga test lama tidak terdampak denda late check-out (varian A).
+import datetime as _dt
+CHECKOUT_JAM_10 = _dt.datetime(2026, 12, 16, 10, 0, 0)
+
 
 @tagged('post_install', '-at_install')
 class TestCorporateBase(TransactionCase):
@@ -157,7 +162,7 @@ class TestCheckoutSisaTagihan(TestCorporateBase):
         self.res.action_confirm()
         self.res.write({'room_id': self.kamar.id})
         self.res.action_check_in()
-        self.res.action_check_out()
+        self.res.action_check_out(CHECKOUT_JAM_10)
         self.assertEqual(self.res.state, 'checked_out')
         messages = self.res.message_ids.mapped('body')
         self.assertTrue(any('sisa tagihan' in m for m in messages),
@@ -170,7 +175,7 @@ class TestCheckoutSisaTagihan(TestCorporateBase):
             self.res.action_confirm()
         self.res.write({'room_id': self.kamar.id})
         self.res.action_check_in()
-        self.res.action_check_out()
+        self.res.action_check_out(CHECKOUT_JAM_10)
         messages = self.res.message_ids.mapped('body')
         self.assertFalse(any('sisa tagihan' in m for m in messages))
 
@@ -189,7 +194,7 @@ class TestCheckoutSisaTagihan(TestCorporateBase):
         self.res.action_confirm()
         self.res.write({'room_id': self.kamar.id})
         self.res.action_check_in()
-        self.res.action_check_out()
+        self.res.action_check_out(CHECKOUT_JAM_10)
         self.res.action_create_invoice()
         invoice = self.res.invoice_ids[:1]
         self.assertEqual(invoice.partner_id, self.pt)

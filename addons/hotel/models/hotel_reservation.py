@@ -1,4 +1,5 @@
 import math
+import datetime
 from datetime import timedelta
 
 from odoo import api, fields, models
@@ -423,12 +424,24 @@ class HotelReservation(models.Model):
             'room_status': 'occupied',
         })
 
-    def action_check_out(self):
+    def action_check_out(self, checkout_now=None):
         """Check-out: Check-in -> Check-out. Kamar menjadi Kotor (R19).
         Check-out dengan sisa tagihan diIZINKAN — tamu korporat memang
         bisa pulang sebelum perusahaannya membayar — tetapi dicatat di
-        riwayat dan muncul sebagai pengecualian di night audit."""
+        riwayat dan muncul sebagai pengecualian di night audit.
+
+        Varian A (LIK-04): check-out lewat jam check-out perusahaan
+        dikenakan denda otomatis — sampai 3 jam 50% tarif malam
+        terakhir, lebih dari 3 jam 100%. Denda masuk folio dengan
+        kategori Late Check-out dan ikut pajak produknya ("++").
+
+        :param checkout_now: momen check-out (datetime) — untuk uji
+            deterministik; bawaan waktu saat ini."""
         self._assert_state(('check_in',), 'Check-out')
+        # Varian A: denda late check-out dibuat SEBELUM status pindah ke
+        # checked_out — R37 hanya mengizinkan charge di reservasi terbuka.
+        for reservation in self:
+            reservation._apply_late_checkout_charge(checkout_now)
         self.write({'state': 'checked_out'})
         self.mapped('room_id').write({
             'housekeeping_status': 'dirty',
@@ -441,6 +454,60 @@ class HotelReservation(models.Model):
                              reservation.currency_id.format(
                                  reservation.amount_due),
                              reservation.invoice_partner_id.display_name))
+
+    def _late_checkout_info(self, checkout_now=None):
+        """Hitung denda late check-out: (persen, tarif malam terakhir)
+        atau None bila tidak telat. Telat dihitung dari momen check-out
+        seharusnya — tanggal check_out pada jam check-out hotel."""
+        self.ensure_one()
+        if checkout_now is None:
+            checkout_now = fields.Datetime.now()
+        # Jam check-out perusahaan dipakai apa adanya (jam hotel);
+        # dibandingkan dengan waktu server UTC — sama seperti jam
+        # dinding yang dipakai resepsionis di instance ini.
+        checkout_hour = self.company_id.hotel_checkout_hour or 12.0
+        check_out_date = fields.Date.to_date(self.check_out)
+        due_moment = datetime.datetime.combine(
+            check_out_date,
+            datetime.time(int(checkout_hour),
+                          int(round((checkout_hour % 1) * 60))))
+        late = checkout_now - due_moment
+        if late.total_seconds() <= 0:
+            return None
+        hours = late.total_seconds() / 3600.0
+        percent = 50.0 if hours <= 3.0 else 100.0
+        last_night = max(self.night_ids, key=lambda n: n.date)
+        return percent, last_night
+
+    def _apply_late_checkout_charge(self, checkout_now=None):
+        """Varian A: buat charge folio late check-out bila tamu pulang
+        lewat jam. Charge memakai produk denda perusahaan sehingga
+        pajaknya dari produk (R40), bukan diketik manual."""
+        self.ensure_one()
+        info = self._late_checkout_info(checkout_now)
+        if not info:
+            return None
+        percent, last_night = info
+        product = self.company_id.hotel_late_checkout_product_id
+        if not product:
+            raise ValidationError(
+                'Produk Denda Late Check-out belum diisi di konfigurasi '
+                'hotel — wajib diisi agar denda berpajak dengan benar.')
+        price = self.currency_id.round(last_night.rate * percent / 100.0)
+        folio = self.env['hotel.folio.line'].create({
+            'reservation_id': self.id,
+            'date': fields.Date.context_today(self),
+            'category': 'late_checkout',
+            'product_id': product.id,
+            'quantity': 1,
+            'price_unit': price,
+        })
+        self.message_post(
+            body='Denda late check-out %s%% dari tarif malam terakhir '
+                 '(%s): %s.' % (int(percent), last_night.date.strftime(
+                     '%d %b %Y'),
+                                self.currency_id.format(price)))
+        return folio
 
     def action_cancel(self):
         """Batal: hanya dari Pending atau Confirmed, sebelum check-in."""

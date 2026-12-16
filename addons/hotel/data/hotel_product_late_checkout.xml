@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Produk denda late check-out (varian A, LIK-04). Pajaknya
+         menentukan pajak denda: ikut pajak "++" hotel (service memengaruhi
+         dasar PBJT) sesuai aturan R40/R41. -->
+    <record id="product_late_checkout" model="product.product">
+        <field name="name">Denda Late Check-out</field>
+        <field name="type">service</field>
+        <field name="taxes_id"
+               eval="[(6, 0, [ref('hotel.tax_service_charge_10'), ref('hotel.tax_pbjt_10')])]"/>
+    </record>
+
+    <!-- Default field konfigurasi perusahaan untuk perusahaan yang sudah
+         ada sebelum modul dipasang - default Python field hanya berlaku
+         untuk record baru. -->
+    <record id="base.main_company" model="res.company">
+        <field name="hotel_dp_percent">30.0</field>
+        <field name="hotel_checkout_hour">12.0</field>
+        <field name="hotel_late_checkout_product_id"
+               ref="hotel.product_late_checkout"/>
+    </record>
+</odoo>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_hotel" model="ir.ui.view">
+        <field name="name">res.config.settings.form.hotel</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Hotel" string="Hotel" name="hotel">
+                    <block title="Pembayaran" name="hotel_pembayaran">
+                        <setting string="Persentase DP">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">Persentase DP reservasi (%)</span>
+                                <div class="text-muted">Dihitung dari grand total, dibulatkan ke atas ke ribuan (Pertemuan 5).</div>
+                                <div class="content-group">
+                                    <field name="hotel_dp_percent"/>
+                                </div>
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="Late Check-out" name="hotel_late_checkout">
+                        <setting string="Denda Late Check-out">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">Jam check-out dan produk denda (varian A)</span>
+                                <div class="text-muted">Sampai 3 jam lewat: 50% tarif malam terakhir; lebih: 100%.</div>
+                                <div class="content-group">
+                                    <field name="hotel_checkout_hour"/>
+                                    <field name="hotel_late_checkout_product_id"/>
+                                </div>
+                            </div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>

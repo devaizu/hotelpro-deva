@@ -10,3 +10,26 @@ class ResCompany(models.Model):
         help='Besar DP (down payment) yang diminta saat reservasi, '
              'dihitung dari total tagihan (grand total) dan dibulatkan '
              'ke atas ke ribuan terdekat. Bawaan 30% (bacaan Pertemuan 5).')
+    hotel_checkout_hour = fields.Float(
+        string='Jam Check-out Hotel',
+        default=12.0,
+        help='Jam batas check-out pada tanggal check-out (jam hotel, '
+             'bukan UTC). Melewati jam ini tamu dianggap late check-out '
+             'dan dikenakan denda (varian A, LIK-04).')
+    hotel_late_checkout_product_id = fields.Many2one(
+        'product.product', string='Produk Denda Late Check-out',
+        default=lambda self: self.env.ref(
+            'hotel.product_late_checkout', raise_if_not_found=False),
+        help='Produk untuk charge denda late check-out — pajaknya '
+             'menentukan pajak denda (harus pajak "++" hotel).')
+
+
+class ResConfigSettings(models.TransientModel):
+    _inherit = 'res.config.settings'
+
+    hotel_dp_percent = fields.Float(
+        related='company_id.hotel_dp_percent', readonly=False)
+    hotel_checkout_hour = fields.Float(
+        related='company_id.hotel_checkout_hour', readonly=False)
+    hotel_late_checkout_product_id = fields.Many2one(
+        related='company_id.hotel_late_checkout_product_id', readonly=False)
