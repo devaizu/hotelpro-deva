@@ -12,6 +12,9 @@ class HotelRoomType(models.Model):
 
     name = fields.Char(string='Nama', required=True)
     code = fields.Char(string='Kode', required=True)
+    company_id = fields.Many2one(
+        'res.company', string='Hotel', required=True,
+        default=lambda self: self.env.company)
     product_id = fields.Many2one(
         'product.product', string='Produk Kamar',
         ondelete='restrict',

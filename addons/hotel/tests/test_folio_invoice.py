@@ -357,7 +357,8 @@ class TestFolioRules(TestFolioInvoiceBase):
         resepsionis = self.env['res.users'].create({
             'name': 'Resepsionis Uji',
             'login': 'resepsionis_uji_folio',
-            'groups_id': [(6, 0, [group_reception.id])],
+            'groups_id': [(6, 0, [group_reception.id,
+                                  self.env.ref('base.group_user').id])],
         })
         manager = self.env['res.users'].create({
             'name': 'Manajer Uji',

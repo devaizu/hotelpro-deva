@@ -78,6 +78,18 @@ class HotelFolioLine(models.Model):
             line.tax_ids = line.product_id.taxes_id
 
     # ---------------------------------------------------------------
+    # Kunci folio setelah night audit (Pertemuan 5)
+    # ---------------------------------------------------------------
+
+    def _locked_by_audit(self):
+        """True bila hari bisnis baris ini sudah ditutup night audit:
+        tanggal baris pada atau sebelum hotel_audit_date perusahaan."""
+        self.ensure_one()
+        audit_date = self.reservation_id.company_id.hotel_audit_date
+        return bool(audit_date and self.date and
+                    self.date <= audit_date)
+
+    # ---------------------------------------------------------------
     # Constraint aturan folio (R37-R40)
     # ---------------------------------------------------------------
 
@@ -109,21 +121,47 @@ class HotelFolioLine(models.Model):
     # Penjaga baris yang sudah ditagih (R38) dan hak hapus (R39)
     # ---------------------------------------------------------------
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        """Kunci folio: charge tidak boleh ditambahkan bertanggal hari
+        bisnis yang sudah ditutup night audit. Charge yang terlambat
+        dicatat dengan tanggal hari ini."""
+        for vals in vals_list:
+            line = self.new(vals)
+            if line._locked_by_audit():
+                raise ValidationError(
+                    'Tanggal %s sudah ditutup night audit. Charge '
+                    'terlambat dicatat dengan tanggal hari ini.'
+                    % line.date)
+        return super().create(vals_list)
+
     def write(self, vals):
         """R38: baris yang sudah masuk invoice bersifat tetap. Satu-satunya
         field yang boleh berubah adalah penanda invoiced itu sendiri
-        (diisi oleh action_create_invoice)."""
+        (diisi oleh action_create_invoice).
+        Kunci folio: baris bertanggal <= hari audit tidak boleh diubah —
+        kecuali penanda invoiced oleh sistem."""
         if self.filtered('invoiced') and set(vals) != {'invoiced'}:
             raise ValidationError(
                 'Baris folio yang sudah ditagih tidak boleh diubah.')
+        if set(vals) != {'invoiced'} and \
+                self.filtered(lambda l: l._locked_by_audit()):
+            raise ValidationError(
+                'Baris folio bertanggal hari bisnis yang sudah ditutup '
+                'night audit tidak boleh diubah.')
         return super().write(vals)
 
     def unlink(self):
         """R38: baris yang sudah ditagih tidak boleh dihapus.
-        R39: charge yang belum ditagih hanya boleh dihapus Manager."""
+        R39: charge yang belum ditagih hanya boleh dihapus Manager.
+        Kunci folio: baris bertanggal <= hari audit tidak boleh dihapus."""
         if self.filtered('invoiced'):
             raise ValidationError(
                 'Baris folio yang sudah ditagih tidak boleh dihapus.')
+        if self.filtered(lambda l: l._locked_by_audit()):
+            raise ValidationError(
+                'Baris folio bertanggal hari bisnis yang sudah ditutup '
+                'night audit tidak boleh dihapus.')
         if not self.env.user.has_group('hotel.group_manager'):
             raise ValidationError(
                 'Hanya Manager yang boleh menghapus charge folio.')

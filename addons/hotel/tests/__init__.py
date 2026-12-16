@@ -20,3 +20,4 @@ from . import test_broken_room
 from . import test_folio_invoice
 from . import test_dp_payment
 from . import test_corporate
+from . import test_night_audit

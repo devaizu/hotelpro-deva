@@ -9,6 +9,7 @@
     <record id="group_housekeeping" model="res.groups">
         <field name="name">Housekeeping</field>
         <field name="category_id" ref="module_category_hotel"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
         <field name="comment">Hanya dapat mengubah status kebersihan kamar.</field>
     </record>
 
