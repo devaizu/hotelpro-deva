@@ -116,6 +116,28 @@ Rate plan nett Rp1.210.000/malam × 2 malam + laundry 50.000 + minibar 2×25.000
 
 Pemecahan mundur nett: 1.210.000 ÷ 1,21 = DPP 1.000.000 + service 100.000 + PBJT 110.000 per malam.
 
+## Kelompok 9 — Pembayaran, Korporat & Night Audit (Pertemuan 5, LIK-04 varian A)
+
+| # | Aturan |
+|---|--------|
+| R46 | DP = `ceil(persen × grand total / 1000) × 1000` (persen per hotel, bawaan 30%), di-cap di grand total; `dp_due` = DP − dibayar (min 0). |
+| R47 | DP bukan pendapatan: pembayaran reservasi mengkredit akun Piutang (outstanding credit), lalu dijodohkan dengan invoice via `js_assign_outstanding_line` — tanpa jurnal baru. |
+| R48 | Pembayaran pertama yang diposting mengubah reservasi **Pending → Confirmed**. |
+| R49 | Pembayaran wajib atas nama pihak ditagih (`invoice_partner_id`); refund (outbound) mengurangi `amount_paid`; pembayaran posted terikat reservasi tidak boleh dihapus. |
+| R50 | Tamu korporat: `corporate_id` wajib kontak bertipe Perusahaan, tidak boleh sama dengan tamu; invoice & piutang atas nama perusahaan. |
+| R51 | Check-out dengan sisa tagihan **diizinkan** (korporat) tetapi dicatat di riwayat dan muncul sebagai pengecualian night audit. |
+| R52 | Night audit: tolak tanggal belum terjadi; hari berikutnya yang boleh ditutup hanya `hotel_audit_date + 1`; satu hari bisnis ditutup satu kali (constraint unik). |
+| R53 | Tutup hari menolak tamu belum check-out; calon no-show (Pending/Confirmed, check-in ≤ hari audit) otomatis menjadi No-show — stok malam itu kembali tersedia. |
+| R54 | Tutup hari menyimpan snapshot okupansi/ADR/RevPAR (pendapatan kamar sebelum service & PBJT) dan mengunci folio bertanggal ≤ hari audit; charge terlambat dicatat dengan tanggal hari ini. |
+| R55 | **Varian A**: pulang lewat jam check-out hotel dikenakan denda otomatis (charge folio kategori Late Check-out, dibuat sebelum status berubah): ≤ 3 jam 50% tarif malam terakhir, > 3 jam 100%; pajak denda dari produk ("++", R40). |
+
+### Contoh Angka 4 (wajib lulus sebagai test)
+
+Jam check-out 12.00, tarif malam terakhir Rp600.000: pulang 15.00 (tepat 3 jam)
+→ denda **Rp300.000**; 15.01 → **Rp600.000**; tepat 12.00 atau sebelum → tanpa
+denda. Denda 300.000 kena pajak "++" → +30.000 service +33.000 PBJT =
+**Rp363.000** masuk tagihan.
+
 ## Kesalahan AI yang Sering Muncul (daftar periksa saat review)
 
 Ketika meninjau kode (pun dari Claude), pastikan tidak ada ini:

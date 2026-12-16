@@ -132,6 +132,17 @@ Contoh payload tambah charge folio:
 }
 ```
 
+### 3.5 Pembayaran & night audit (Pertemuan 5)
+
+| Kebutuhan | Model / Method | Catatan |
+|-----------|----------------|---------|
+| Catat pembayaran | `account.payment` → `create` + `action_post` | `hotel_reservation_id` wajib; partner = `invoice_partner_id` reservasi (R49); posting → Pending otomatis Confirmed (R48) + rekonsiliasi ke invoice (R47) |
+| Baca status bayar | `hotel.reservation` → `read` | fields: `dp_amount`, `dp_due`, `amount_paid`, `amount_due`, `payment_state` |
+| Reservasi korporat | `hotel.reservation` → `create/write` field `corporate_id` | Wajib kontak `is_company`, bukan tamu (R50); invoice otomatis ke perusahaan |
+| Daftar pengecualian hari | `hotel.night.audit` → `read` | fields `exception_no_show_count`, `exception_not_out_count`, `exception_unpaid_count`, `exception_dirty_count` |
+| Tutup hari bisnis | `hotel.night.audit` → `create` + `action_close` | Validasi R52–R53 di method: tolak tanggal belum terjadi/tidak berurutan/tamu belum check-out; no-show otomatis; snapshot KPI; folio ≤ hari audit terkunci (R54) |
+| Riwayat audit | `hotel.night.audit` → `search_read` | Snapshot okupansi/ADR/RevPAR per hari |
+
 ## 4. Format Error
 
 Error ORM Odoo tiba sebagai `rpc_error` JSON-RPC. `data.message` berisi pesan `ValidationError` berbahasa Indonesia — Flutter menampilkan pesan itu apa adanya (jangan diparsing/diterjemahkan ulang di client), contoh:
@@ -144,6 +155,11 @@ Error ORM Odoo tiba sebagai `rpc_error` JSON-RPC. `data.message` berisi pesan `V
 - `Baris folio yang sudah ditagih tidak boleh diubah.`
 - `Hanya Manager yang boleh menghapus charge folio.`
 - `Semua baris RES/2026/0001 sudah ditagih. Tidak ada baris baru untuk diinvoice.`
+- `Tanggal 2026-12-18 belum terjadi. Night audit hanya bisa menutup hari yang sudah berlalu atau hari ini.`
+- `Hari bisnis harus ditutup berurutan. Audit terakhir 2026-12-14; hari berikutnya yang boleh ditutup hanya 2026-12-15.`
+- `Masih ada tamu belum check-out: RES/2026/0040. Check-out-kan atau perpanjang dulu sebelum menutup hari.`
+- `Tanggal 2026-12-14 sudah ditutup night audit. Charge terlambat dicatat dengan tanggal hari ini.`
+- `Produk Denda Late Check-out belum diisi di konfigurasi hotel — wajib diisi agar denda berpajak dengan benar.`
 
 Client **tidak boleh** membuat duplikat validasi ini — backend adalah sumber kebenaran; client hanya menampilkan.
 

@@ -13,6 +13,8 @@ erDiagram
     HOTEL_ROOM |o--o{ HOTEL_RESERVATION : "ditetapkan pada (opsional)"
     HOTEL_RESERVATION ||--o{ HOTEL_RESERVATION_NIGHT : "punya malam"
     HOTEL_RESERVATION ||--o{ HOTEL_FOLIO_LINE : "punya charge folio"
+    HOTEL_RESERVATION ||--o{ ACCOUNT_PAYMENT : "dibayar via"
+    HOTEL_COMPANY ||--o{ HOTEL_NIGHT_AUDIT : "menutup hari"
     RES_PARTNER ||--o{ HOTEL_RESERVATION : "membuat sebagai tamu"
 
     HOTEL_ROOM_TYPE {
@@ -69,6 +71,8 @@ erDiagram
         int id PK
         char name "RES/2026/0001 dari sequence"
         int partner_id FK "tamu"
+        int corporate_id FK "perusahaan penagih (opsional)"
+        int invoice_partner_id "computed: korporat atau tamu"
         int room_type_id FK
         int rate_plan_id FK "harus milik room_type"
         int room_id FK "opsional sampai check-in"
@@ -77,7 +81,34 @@ erDiagram
         int adults "min 1"
         int children
         selection state "pending/confirmed/check_in/checked_out/cancelled/no_show"
+        selection payment_state "belum/sebagian/lunas"
+        monetary dp_amount "DP ceil ke ribuan, cap total"
+        monetary amount_paid "posted inbound - refund"
+        monetary amount_due "grand_total - dibayar"
         monetary total_amount "computed"
+    }
+
+    HOTEL_NIGHT_AUDIT {
+        int id PK
+        date audit_date "unik per perusahaan"
+        int company_id FK
+        datetime closed_at
+        int no_show_marked
+        int available_rooms
+        int occupied_nights
+        monetary room_revenue "sebelum service & PBJT"
+        float occupancy_rate
+        monetary adr
+        monetary revpar
+    }
+
+    ACCOUNT_PAYMENT {
+        int id PK
+        int hotel_reservation_id FK "pembayaran reservasi"
+        int partner_id FK "= invoice_partner reservasi"
+        monetary amount
+        selection payment_type "inbound/refund outbound"
+        selection state "in_process/paid (Odoo 18)"
     }
 
     HOTEL_RESERVATION_NIGHT {

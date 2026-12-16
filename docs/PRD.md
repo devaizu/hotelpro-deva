@@ -177,8 +177,9 @@ biaya tamu tambahan Rp1.050.000 tidak didiskon. Total = 2.100.000 − 210.000 + 
 Yang sengaja **belum** dibangun (mengikuti pertemuan berikutnya), sehingga tidak perlu
 ditambahkan sekarang:
 
-- DP penuh, tamu korporat, night audit — Pertemuan 5. (Folio → invoice → jurnal dan
-  pajak "++" sudah masuk cakupan sejak Pertemuan 4 — lihat bagian 9.)
+- DP penuh, tamu korporat, night audit — **sudah masuk cakupan di
+  Pertemuan 5, lihat bagian 10**. (Folio → invoice → jurnal dan
+  pajak "++" masuk sejak Pertemuan 4 — lihat bagian 9.)
 - Pembayaran pelunasan di luar invoice reservasi (setor PBJT ke pemda, bagi service
   charge ke karyawan) — jurnal lanjutannya dicatat manual oleh Akuntansi.
 - REST API untuk app Flutter — Pertemuan 6–7.
@@ -310,3 +311,124 @@ Musim mengubah harga jual, pemecahan pajaknya mengikuti.
       diubah/dihapus; hapus charge oleh non-Manager ditolak — R37–R39 teruji.
 - [x] Seluruh unit test folio/pajak hijau: `0 failed, 0 error(s) of 163 tests`
       (15 Des 2026), termasuk `test_folio_invoice.py`.
+
+## 10. Pembayaran, Korporat & Night Audit (Pertemuan 5 — LIK-04, varian A: Denda Late Check-out)
+
+### 10.1 Tujuan
+
+Uang yang datang sebelum tagihan (**DP**) adalah kewajiban, bukan pendapatan:
+tercatat sebagai kredit ke akun Piutang tamu (outstanding credit) lalu dijodohkan
+(rekonsiliasi) dengan invoice — tanpa jurnal baru. Tamu korporat ditagihkan ke
+**perusahaan**, bukan ke tamu. **Night audit** menutup satu hari bisnis secara
+berurutan, menandai no-show otomatis, menyimpan snapshot statistik
+(okupansi/ADR/RevPAR), dan mengunci folio. **Varian A**: tamu yang pulang lewat
+jam check-out dikenakan denda otomatis — ≤ 3 jam 50% tarif malam terakhir,
+lebih dari 3 jam 100% — masuk folio kategori Late Check-out dan ikut pajak "++".
+
+### 10.2 Data yang Dikelola
+
+| Entitas | Isi penting |
+|---------|-------------|
+| `res.company` (diperluas) | `hotel_dp_percent` (bawaan 30%), `hotel_checkout_hour` (bawaan 12.00), `hotel_late_checkout_product_id` (produk denda berpajak "++"), `hotel_audit_date` (hari bisnis terakhir) |
+| `account.payment` (diperluas) | `hotel_reservation_id` — pembayaran tertaut reservasi |
+| `hotel.reservation` (diperluas) | `dp_amount`, `dp_due`, `amount_paid`, `amount_due`, `payment_state` (Belum Bayar/Sebagian/Lunas), `corporate_id`, `invoice_partner_id`, `payment_ids` |
+| `hotel.night.audit` (baru) | satu record per hari bisnis yang ditutup: audit_date, snapshot statistik (kamar tersedia/terisi, pendapatan kamar, okupansi, ADR, RevPAR), no_show_marked |
+| `product.product` (data) | "Denda Late Check-out" — pajaknya menentukan pajak denda (R40) |
+
+### 10.3 Aturan Bisnis (R46–R55, lanjutan R37–R45)
+
+1. **R46 — DP dibulatkan ke atas ke ribuan**: `dp = ceil(hotel_dp_percent% ×
+   grand_total / 1000) × 1000`, di-cap di grand total; `dp_due = dp − dibayar`
+   (min 0).
+2. **R47 — DP bukan pendapatan**: pembayaran reservasi dicatat sebagai
+   pembayaran pelanggan (`account.payment`); Odoo mengkredit akun Piutang
+   tamu (outstanding credit). Rekonsiliasi ke invoice via
+   `js_assign_outstanding_line` — tanpa jurnal baru.
+3. **R48 — Pending menjadi Confirmed otomatis**: pembayaran pertama yang
+   diposting mengubah reservasi Pending menjadi Confirmed.
+4. **R49 — Pembayaran atas nama pihak ditagih**: partner pembayaran wajib
+   sama dengan `invoice_partner_id` — tamu biasa, atau perusahaan untuk
+   reservasi korporat. Pembayaran posted terikat reservasi tidak boleh
+   dihapus (pakai refund); refund mengurangi `amount_paid`.
+5. **R50 — Tamu korporat ditagihkan ke perusahaan**: `corporate_id` wajib
+   kontak bertipe Perusahaan dan tidak boleh sama dengan tamu;
+   `invoice_partner_id` = perusahaan; invoice dan piutangnya atas nama
+   perusahaan.
+6. **R51 — Check-out dengan sisa tagihan diizinkan** tetapi dicatat di
+   riwayat ("Check-out dengan sisa tagihan …") dan muncul sebagai
+   pengecualian night audit. Untuk tamu pribadi ini sinyal resepsionis
+   lupa menagih.
+7. **R52 — Night audit berurutan**: menolak tanggal yang belum terjadi;
+   hari berikutnya yang boleh ditutup hanya `hotel_audit_date + 1`; satu
+   hari bisnis hanya bisa ditutup satu kali (constraint unik tanggal +
+   perusahaan).
+8. **R53 — Tutup hari menolak tamu belum check-out** (status Check-in
+   dengan tanggal check-out ≤ hari audit), lalu menandai semua calon
+   no-show (Pending/Confirmed, check-in ≤ hari audit) menjadi **No-show** —
+   stok kamar malam tersebut kembali tersedia.
+9. **R54 — Snapshot statistik + kunci folio**: setiap Tutup Hari menyimpan
+   okupansi, ADR, RevPAR, pendapatan kamar (sebelum service & PBJT) ke
+   record audit, dan menyetel `hotel_audit_date` — folio bertanggal hari
+   itu atau sebelumnya terkunci: tidak bisa ditambah, diubah, atau dihapus.
+   Charge terlambat dicatat dengan tanggal hari ini.
+10. **R55 — Varian A, denda late check-out**: check-out lewat jam
+    `hotel_checkout_hour` pada tanggal check-out dikenakan denda otomatis
+    (charge folio kategori Late Check-out, dibuat sebelum status pindah):
+    telat ≤ 3 jam = 50% tarif malam terakhir; > 3 jam (termasuk pulang
+    keesokan hari) = 100%. Pajak denda mengikuti produk denda ("++").
+
+Rumus KPI (R54): okupansi = terisi ÷ tersedia × 100%; ADR = pendapatan
+kamar ÷ terisi; RevPAR = pendapatan kamar ÷ tersedia. Kamar tersedia =
+kamar aktif yang bukan Perbaikan/Diblokir (per perusahaan); kamar terisi =
+jumlah malam pada tanggal itu dari reservasi Check-in/Check-out.
+
+### 10.4 Contoh Angka
+
+**Contoh 6 — DP & rekonsiliasi:** total Rp1.718.200 ("++", Pertemuan 4).
+DP 30% = 515.460 → **Rp516.000**. Tamu transfer 516.000 (Pending →
+Confirmed), Buat Invoice → sisa invoice **Rp1.202.200**; pelunasan
+1.202.200. Saldo piutang tamu kembali 0.
+
+**Contoh 7 — night audit 2 hari:** hotel 3 kamar (1 Perbaikan → tersedia
+2), malam 15 Des terisi 1 kamar @600.000: okupansi 50%, ADR 600.000,
+RevPAR 300.000. Audit 15 Des hanya boleh setelah 14 Des ditutup.
+
+**Contoh 8 — denda late check-out (varian A):** tarif malam terakhir
+Rp600.000, jam check-out 12.00. Pulang 15.00 (tepat 3 jam) → denda
+**Rp300.000** (50%); pulang 15.01 → **Rp600.000** (100%); pulang besok
+pagi → 100%. Denda 300.000 kena pajak "++": + service 30.000 + PBJT
+33.000 = **Rp363.000** masuk tagihan.
+
+### 10.5 Di Luar Cakupan (bagian ini)
+
+- Pembayaran pelunasan di luar invoice reservasi (setor PBJT ke pemda,
+  bagi service charge ke karyawan) — jurnal lanjutan dicatat manual.
+- Statistik operasional per malam vs jurnal akuntansi saat invoice terbit
+  (Des/Jan gap) — tidak dibangun posting tagihan harian; keputusan desain
+  dijelaskan ke klien.
+- Termin pembayaran & limit kredit korporat (Net 30, aging) — memakai
+  fitur akuntansi Odoo apa adanya, tidak dikustomisasi.
+- Channel manager / OTA — materi tambahan Pertemuan 5, tidak dalam cakupan
+  modul.
+
+### 10.6 Kriteria Selesai (bagian ini)
+
+- [x] DP dibulatkan & di-cap: 30% × 1.718.200 → Rp516.000
+      (`test_dp_dibulatkan_ke_ribuan`), cap di grand total
+      (`test_dp_cap_di_grand_total`).
+- [x] Pembayaran pertama mengubah Pending → Confirmed
+      (`test_pembayaran_pertama_mengonfirmasi_pending`); invoice setelah DP
+      bersisa Rp1.202.200 dan terstatus partial
+      (`test_invoice_setelah_dp_sisa_benar`); pembayaran pasca-invoice
+      langsung terjodohkan (`test_pembayaran_setelah_invoice_auto_jodoh`).
+- [x] Invoice korporat atas nama perusahaan; checkout dengan sisa dicatat
+      di riwayat; pembayaran wajib pihak ditagih
+      (`tests/test_corporate.py`, 9 test).
+- [x] Night audit berurutan, tolak tamu belum check-out, no-show otomatis
+      + stok lepas, snapshot KPI cocok hitungan manual, folio terkunci
+      (`tests/test_night_audit.py`, 13 test).
+- [x] Varian A: kasus batas tepat 3 jam = 50%, tepat jam batas = tanpa
+      denda, > 3 jam = 100%, pajak dari produk, denda ikut invoice
+      (`tests/test_late_checkout.py`, 8 test).
+- [x] Seluruh suite hijau: `0 failed, 0 error(s) of 205 tests`
+      (16 Des 2026).

@@ -22,6 +22,7 @@ Dilakukan oleh **Manajer** (atau developer), sekali di awal:
 | 6 | **Pajak** (`account.tax`, dibuat otomatis saat install) | Service Charge 10% (urutan 1, memengaruhi dasar PBJT) dan PBJT 10% (urutan 2) — plus versi "Termasuk Harga" untuk rate plan nett |
 | 7 | **Rate plan nett** (varian A) | Deluxe "Room Only Nett" Rp1.210.000, `is_net_price` ✓, pajak versi Termasuk Harga |
 | 8 | **Produk charge + kamar** | Tipe kamar diisi produk kamar; produk charge: Laundry Rp50.000, Minibar Rp25.000 (masing-masing berpajak "++") |
+| 9 | **Konfigurasi hotel** (Pengaturan → Hotel) | Persentase DP 30%, jam check-out 12.00, produk Denda Late Check-out |
 
 ## 2. Alur Kerja per Peran
 
@@ -34,8 +35,18 @@ Dilakukan oleh **Manajer** (atau developer), sekali di awal:
 5. **Check-in**: tetapkan kamar fisik (milik tipe reservasi, tidak Perbaikan/Diblokir), lalu klik Check-in. Tanpa kamar fisik, tombol ditolak dengan pesan Indonesia.
 6. **Check-out** saat tamu pulang; kamar otomatis menjadi Kotor.
 7. **Catat charge folio** selama tamu menginap (minibar, laundry, restoran): tab Folio di reservasi → tambah baris, pilih kategori & produk, qty, harga. Pajak terisi otomatis dari produk — jangan diketik manual. Charge hanya bisa untuk reservasi Pending/Confirmed/Check-in.
-8. Klik **Buat Invoice**: semua malam + charge yang belum ditagih menjadi invoice yang langsung diposting (jurnal terbentuk). Ingin menagih sebagian? Tagih dulu, charge susulan nanti masuk invoice berikutnya.
-9. Untuk pembatalan: **Batal** (Pending/Confirmed saja) atau **No-show** bila tamu tak datang.
+8. **Terima DP / pembayaran**: tombol **Catat Pembayaran** di reservasi (nilai bawaan sisa DP atau sisa tagihan). Reservasi Pending otomatis menjadi Confirmed saat pembayaran pertama diposting. Pembayaran dikunjungi refund bila uang dikembalikan.
+9. **Tamu korporat**: isi field **Perusahaan** (kontak bertipe perusahaan, bukan tamu). Invoice otomatis atas nama perusahaan; tamu boleh check-out dengan sisa tagihan — sistem mencatatnya di riwayat.
+10. Klik **Buat Invoice**: semua malam + charge yang belum ditagih menjadi invoice yang langsung diposting dan dijodohkan dengan pembayaran yang belum terpakai. Ingin menagih sebagian? Tagih dulu, charge susulan nanti masuk invoice berikutnya.
+11. **Check-out telat**: lewat jam check-out hotel (bawaan 12.00), denda otomatis masuk folio — ≤ 3 jam 50% tarif malam terakhir, lebih 100%, berpajak "++".
+12. Untuk pembatalan: **Batal** (Pending/Confirmed saja) atau **No-show** bila tamu tak datang.
+
+### Night Audit — menutup hari bisnis
+
+1. Buka menu **Night Audit** (grup Operasional) → New; isi tanggal hari bisnis (bisa berbeda dengan tanggal jam dinding — audit 17 Des bisa dikerjakan 01.00 tanggal 18).
+2. Periksa daftar **Pengecualian** di form: calon no-show, belum check-out, check-out belum lunas, kamar kotor. Selesaikan yang bisa diselesaikan.
+3. Klik **Tutup Hari**: tamu belum check-out ditolak dulu; calon no-show otomatis menjadi No-show (stok lepas); snapshot okupansi/ADR/RevPAR tersimpan; folio bertanggal ≤ hari itu **terkunci**.
+4. Hari berikutnya hanya bisa ditutup setelah hari ini — hari bisnis tidak boleh dilompati.
 
 ### Housekeeping — kebersihan kamar
 
@@ -59,7 +70,7 @@ Dilakukan oleh **Manajer** (atau developer), sekali di awal:
 
 ## 3. Skenario Uji Manual (kriteria selesai)
 
-Catat hasil uji di `docs/uji/reservasi.md`. Skenario anti-double-booking (ketersediaan, partisi tanggal, kamar ganda, aksi ubah) dicatat terpisah di `docs/uji/anti-double-booking.md` sesuai LIK-02. Skenario folio, pajak "++" dan jurnal (U15–U20) dibuktikan di `docs/akuntansi/lik-03.md` sesuai LIK-03. Setiap baris "harus" bisa dibuktikan langsung di Odoo:
+Catat hasil uji di `docs/uji/reservasi.md`. Skenario anti-double-booking dicatat di `docs/uji/anti-double-booking.md` (LIK-02); folio, pajak "++" dan jurnal (U15–U20) di `docs/akuntansi/lik-03.md` (LIK-03); pembayaran, korporat, night audit dan varian A dicatat di `docs/uji/pembayaran-night-audit.md` (LIK-04). Setiap baris "harus" bisa dibuktikan langsung di Odoo:
 
 | # | Skenario | Hasil yang diharapkan |
 |---|----------|----------------------|

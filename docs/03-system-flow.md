@@ -54,7 +54,13 @@ Alur bisnis end-to-end, ditulis sebagai langkah bernomor. Diagram visual ada di 
 2. **No-show**: tamu tidak datang sampai batas waktu; hanya dari Pending atau Confirmed. Stok dilepas.
 3. Keduanya adalah status akhir — tidak ada jalur keluar.
 
-## H. Pengecekan yang Berlaku di Semua Alur
+## H. Alur Night Audit (Pertemuan 5)
+
+1. Petugas malam membuka **Night Audit**, memilih tanggal hari bisnis, dan melihat pengecualian: calon no-show, belum check-out, checkout belum lunas, kamar kotor.
+2. **Tutup Hari** menolak tanggal belum terjadi, tidak berurutan (hanya audit terakhir + 1), atau ada tamu belum check-out.
+3. Lolos: calon no-show otomatis menjadi No-show (stok lepas), snapshot okupansi/ADR/RevPAR tersimpan, `hotel_audit_date` perusahaan diset — folio bertanggal ≤ hari itu terkunci (charge terlambat memakai tanggal hari ini).
+
+## I. Pengecekan yang Berlaku di Semua Alur
 
 Setiap tombol aksi memanggil pengecekan `_assert_state((...status_sah...), '<NamaAksi>')` di backend sebelum mengubah status. Perpindahan selain daftar di `04-flowchart.md` **ditolak dengan pesan berbahasa Indonesia** — termasuk kalau dipicu lewat API Flutter.
 

@@ -9,6 +9,7 @@ Kategori yang dijual. Tamu memesan tipe, bukan nomor kamar.
 | Kolom | Field Odoo | Tipe | Keterangan |
 |-------|-----------|------|------------|
 | id | — | integer | PK otomatis |
+| company_id | `company_id` | Many2one → res.company | Hotel pemilik tipe kamar (KPI dihitung per perusahaan) |
 | name | `name` | Char | Nama tipe, wajib. "Superior", "Deluxe", "Suite" |
 | code | `code` | Char | Kode singkat, unik. "SUP", "DLX" |
 | base_capacity | `base_occupancy` | Integer | Kapasitas bawaan (tanpa biaya tambahan) |
@@ -31,7 +32,7 @@ Nomor kamar nyata: 101, 102, 201.
 | id | — | integer | PK |
 | name | `name` | Char | Nomor kamar, unik. "101" |
 | floor | `floor` | Integer | Lantai |
-| room_type_id | `room_type_id` | Many2one → hotel.room.type | Wajib; satu kamar milik satu tipe |
+| room_type_id | `room_type_id` | Many2one → hotel.room.type | Wajib; satu kamar milik satu tipe (tipe memakai `company_id` per hotel) |
 | room_status | `room_status` | Selection | `available` Tersedia / `occupied` Terisi / `maintenance` Perbaikan / `blocked` Diblokir |
 | housekeeping_status | `housekeeping_status` | Selection | `clean` Bersih / `dirty` Kotor / `cleaning` Sedang Dibersihkan / `inspection` Inspeksi / `broken` Rusak |
 
@@ -137,15 +138,35 @@ Tagihan di luar tarif malam (laundry, minibar, restoran, early check-in, late ch
 | tax_ids | `tax_ids` | Many2many → account.tax | Computed/store: pajak penjualan produk — tidak diketik manual (R40) |
 | invoiced | `invoiced` | Boolean | Ditandai oleh Buat Invoice; baris yang sudah ditagih tidak boleh diubah/dihapus (R38) |
 
-## 9. Model Bawaan Odoo yang Dipakai
+## 9. hotel.night.audit — Night Audit (Tutup Hari Bisnis)
+
+Satu record per hari bisnis yang ditutup (Pertemuan 5).
+
+| Kolom | Field Odoo | Tipe | Keterangan |
+|-------|-----------|------|------------|
+| id | — | integer | PK |
+| audit_date | `audit_date` | Date | Hari bisnis yang ditutup; unik per (tanggal, perusahaan) |
+| company_id | `company_id` | Many2one → res.company | Wajib |
+| closed_at | `closed_at` | Datetime | Waktu dinding saat ditutup |
+| no_show_marked | `no_show_marked` | Integer | Jumlah reservasi yang otomatis menjadi No-show |
+| available_rooms | `available_rooms` | Integer | Snapshot: kamar aktif bukan Perbaikan/Diblokir (per perusahaan) |
+| occupied_nights | `occupied_nights` | Integer | Snapshot: malam tanggal itu dari reservasi Check-in/Check-out |
+| room_revenue | `room_revenue` | Monetary | Snapshot: tarif malam, sebelum service & PBJT |
+| occupancy_rate / adr / revpar | computed snapshot | Float/Monetary | Okupansi (%), ADR, RevPAR hari itu |
+| exception_*_count | computed | Integer | Calon no-show, belum check-out, checkout belum lunas, kamar kotor |
+
+## 10. Model Bawaan Odoo yang Dipakai / Diperluas
 
 | Model | Peran |
 |-------|-------|
-| `res.partner` | Tamu |
+| `res.partner` | Tamu; juga perusahaan penagih (`is_company`) untuk reservasi korporat |
 | `res.users` | Staf (resepsionis, housekeeping, dll.) |
+| `res.company` (diperluas) | `hotel_dp_percent` (30%), `hotel_checkout_hour` (12.00), `hotel_late_checkout_product_id`, `hotel_audit_date` (hari bisnis terakhir — kunci folio) |
+| `account.payment` (diperluas) | `hotel_reservation_id` — pembayaran reservasi; posting → Pending otomatis Confirmed + rekonsiliasi ke invoice |
 | `ir.sequence` | Penomoran reservasi dan invoice |
-| `res.groups` / `ir.model.access` | Hak akses |
-| `product.product` | Produk kamar & produk charge (laundry, minibar, …); pembawa pajak penjualan |
-| `account.tax` | Mesin pajak Odoo — **Service Charge 10%** (urutan 1, `include_base_amount=True`, flag `hotel_is_service_charge`) dan **PBJT 10%** (urutan 2). Versi "Termasuk Harga" (`price_include`) untuk rate plan nett |
-| `account.account` | Akun kewajiban `21220010 Hutang PBJT`, `21220020 Hutang Service Charge` — kewajiban, bukan pendapatan |
-| `account.move` | Invoice hasil tombol Buat Invoice (`out_invoice`); posting-nya membentuk jurnal akuntansi |
+| `res.groups` / `ir.model.access` | Hak akses (grup hotel meng-implikasi `base.group_user`) |
+| `product.product` | Produk kamar & produk charge (laundry, minibar, **Denda Late Check-out**); pembawa pajak penjualan |
+| `account.tax` | Mesin pajak Odoo — **Service Charge 10%** (urutan 1, `include_base_amount=True`) dan **PBJT 10%** (urutan 2); versi "Termasuk Harga" untuk rate plan nett |
+| `account.account` | Kewajiban `21220010 Hutang PBJT`, `21220020 Hutang Service Charge` |
+| `account.move` | Invoice hasil Buat Invoice (`out_invoice`); posting membentuk jurnal; rekonsiliasi DP via `js_assign_outstanding_line` |
+| `mail.thread` (di `hotel.reservation`) | Riwayat: checkout dengan sisa tagihan, denda late check-out |
