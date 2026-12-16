@@ -115,6 +115,15 @@ class TestDefaultCheckInHariBisnis(TestNightAuditBase):
         default = self.Reservation._default_check_in_date()
         self.assertEqual(default, D_RABU)
 
+    def test_hotel_business_date_method(self):
+        """res.company.hotel_business_date(): audit terakhir + 1 hari;
+        sebelum ada audit = hari kalender (zona waktu user)."""
+        self.assertEqual(
+            self.company.hotel_business_date(), date.today())
+        self._new_audit(D_SENIN).action_close()
+        self.assertEqual(
+            self.company.hotel_business_date(), D_SELASA)
+
 
 @tagged('post_install', '-at_install')
 class TestTutupHariRules(TestNightAuditBase):

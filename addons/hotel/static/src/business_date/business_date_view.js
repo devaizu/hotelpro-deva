@@ -20,34 +20,13 @@ export class BusinessDate extends Component {
         onWillStart(async () => {
             try {
                 const company = this.companyService.currentCompany;
-                const rows = await this.orm.searchRead(
-                    "res.company", [["id", "=", company.id]],
-                    ["hotel_audit_date"]);
-                const audit = rows[0] && rows[0].hotel_audit_date;
-                this.state.audit = formatId(audit);
-                // Hari bisnis aktif = audit terakhir + 1 hari.
-                // Sebelum ada audit: hari kalender hari ini.
-                if (audit) {
-                    const next = new Date(audit + "T00:00:00");
-                    next.setDate(next.getDate() + 1);
-                    this.state.business = formatId(
-                        next.toISOString().slice(0, 10));
-                } else {
-                    this.state.business = formatId(
-                        new Date().toISOString().slice(0, 10));
-                }
+                const result = await this.orm.call(
+                    "res.company", "hotel_business_date", [company.id]);
+                this.state.business = formatId(result);
             } catch (_e) {
-                this.state.business = formatId(
-                    new Date().toISOString().slice(0, 10));
-                this.state.audit = "";
+                this.state.business = "";
             }
         });
-    }
-
-    get label() {
-        return this.state.audit
-            ? `Audit terakhir: ${this.state.audit} - hari bisnis aktif hari ini`
-            : "Belum ada night audit - hari bisnis mengikuti hari kalender";
     }
 }
 

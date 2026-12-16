@@ -148,10 +148,7 @@ class HotelReservation(models.Model):
     def _default_check_in_date(self):
         """Hari bisnis aktif: audit terakhir + 1 hari. Bila belum ada
         night audit sama sekali, pakai hari kalender hari ini."""
-        company = self.env.company
-        if company.sudo().hotel_audit_date:
-            return company.sudo().hotel_audit_date + timedelta(days=1)
-        return fields.Date.context_today(self)
+        return self.env.company.hotel_business_date()
 
     # ---------------------------------------------------------------
     # Hitungan tarif

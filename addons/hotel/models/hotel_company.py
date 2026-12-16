@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from odoo import fields, models
 
 
@@ -28,6 +30,17 @@ class ResCompany(models.Model):
             'hotel.product_no_show', raise_if_not_found=False),
         help='Produk untuk charge denda no-show saat night audit — '
              'pajaknya menentukan pajak denda (pajak "++" hotel).')
+
+
+    def hotel_business_date(self):
+        """Hari bisnis aktif perusahaan: audit terakhir + 1 hari.
+        Bila belum ada night audit sama sekali, hari kalender hari ini
+        (zona waktu user, bukan UTC server)."""
+        self.ensure_one()
+        audit = self.sudo().hotel_audit_date
+        if audit:
+            return audit + timedelta(days=1)
+        return fields.Date.context_today(self)
 
 
 class ResConfigSettings(models.TransientModel):
