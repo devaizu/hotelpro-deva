@@ -1,3 +1,4 @@
+import math
 from datetime import timedelta
 
 from odoo import api, fields, models
@@ -9,6 +10,10 @@ class HotelReservation(models.Model):
     _description = 'Reservasi Kamar'
     _inherit = ['hotel.currency.mixin']
     _order = 'check_in desc, id desc'
+
+    company_id = fields.Many2one(
+        'res.company', string='Hotel', required=True,
+        default=lambda self: self.env.company)
 
     name = fields.Char(
         string='Nomor Reservasi',
@@ -435,6 +440,126 @@ class HotelReservation(models.Model):
         copy=False,
         help='Invoice yang dibuat dari folio reservasi ini.')
 
+    # ---------------------------------------------------------------
+    # DP, pembayaran & rekonsiliasi (Pertemuan 5, fase 1)
+    # ---------------------------------------------------------------
+
+    payment_ids = fields.One2many(
+        'account.payment', 'hotel_reservation_id', string='Pembayaran',
+        help='Pembayaran tamu untuk reservasi ini. DP bukan pendapatan — '
+             'tercatat kredit ke akun Piutang tamu (outstanding credit).')
+    amount_paid = fields.Monetary(
+        string='Sudah Dibayar',
+        compute='_compute_payment_summary',
+        store=True,
+        currency_field='currency_id',
+        help='Jumlah pembayaran yang sudah diposting. Refund dicatat '
+             'sebagai pembayaran keluar (outbound) dan mengurangi jumlah '
+             'ini.')
+    amount_due = fields.Monetary(
+        string='Sisa Tagihan',
+        compute='_compute_payment_summary',
+        store=True,
+        currency_field='currency_id',
+        help='Grand total dikurangi yang sudah dibayar.')
+    payment_state = fields.Selection(
+        selection=[
+            ('belum', 'Belum Bayar'),
+            ('sebagian', 'Sebagian Dibayar'),
+            ('lunas', 'Lunas'),
+        ],
+        string='Status Bayar',
+        compute='_compute_payment_summary',
+        store=True,
+        help='Dihitung dari pembayaran yang sudah diposting — bukan '
+             'diinput manual.')
+    dp_amount = fields.Monetary(
+        string='DP',
+        compute='_compute_dp_amount',
+        store=True,
+        currency_field='currency_id',
+        help='Down payment yang diminta: hotel_dp_percent% dari grand '
+             'total, dibulatkan ke atas ke ribuan terdekat, maksimal '
+             'sebesar grand total.')
+    dp_due = fields.Monetary(
+        string='DP Belum Dibayar',
+        compute='_compute_dp_amount',
+        store=True,
+        currency_field='currency_id',
+        help='DP yang belum dibayar: dp_amount dikurangi jumlah yang '
+             'sudah dibayar (minimal 0).')
+
+    # Status pembayaran yang dianggap sudah dicatat. Odoo 18: jurnal
+    # diposting = 'in_process'; setelah dijodohkan dengan invoice =
+    # 'paid'. ('posted' dipertahankan demi versi lama.)
+    PAYMENT_POSTED_STATES = ['posted', 'in_process', 'paid']
+
+    @api.depends('payment_ids', 'payment_ids.state', 'payment_ids.amount',
+                 'payment_ids.payment_type', 'grand_total')
+    def _compute_payment_summary(self):
+        for reservation in self:
+            posted = reservation.payment_ids.filtered(
+                lambda p: p.state in self.PAYMENT_POSTED_STATES)
+            paid = sum(posted.filtered(
+                lambda p: p.payment_type == 'inbound').mapped('amount'))
+            paid -= sum(posted.filtered(
+                lambda p: p.payment_type == 'outbound').mapped('amount'))
+            paid = reservation.currency_id.round(paid)
+            reservation.amount_paid = paid
+            reservation.amount_due = max(
+                reservation.grand_total - paid, 0.0)
+            if paid <= 0:
+                reservation.payment_state = 'belum'
+            elif reservation.amount_due <= 0:
+                reservation.payment_state = 'lunas'
+            else:
+                reservation.payment_state = 'sebagian'
+
+    @api.depends('grand_total', 'company_id.hotel_dp_percent',
+                 'amount_paid')
+    def _compute_dp_amount(self):
+        for reservation in self:
+            percent = reservation.company_id.hotel_dp_percent or 0.0
+            total = reservation.grand_total
+            dp = math.ceil(
+                total * percent / 100.0 / 1000.0) * 1000.0
+            dp = min(dp, total)
+            reservation.dp_amount = reservation.currency_id.round(dp)
+            reservation.dp_due = max(
+                reservation.dp_amount - reservation.amount_paid, 0.0)
+
+    def _reconcile_payments(self):
+        """Menjodohkan pembayaran reservasi ini dengan invoice yang
+        sudah terposting (bacaan Pertemuan 5: rekonsiliasi DP ke
+        invoice). Mencari baris kredit piutang dari pembayaran yang
+        belum dijodohkan, lalu memanggil js_assign_outstanding_line.
+        Rekonsiliasi tanpa jurnal baru — hanya menghubungkan dua baris
+        piutang yang sudah ada."""
+        PaymentLine = self.env['account.move.line']
+        for reservation in self:
+            invoices = reservation.invoice_ids.filtered(
+                lambda m: m.state == 'posted')
+            if not invoices:
+                continue
+            # Baris kredit piutang dari pembayaran reservasi yang
+            # belum dijodohkan dengan invoice mana pun.
+            payment_lines = PaymentLine.search([
+                ('move_id', 'in', reservation.payment_ids.mapped(
+                    'move_id').ids),
+                ('parent_state', '=', 'posted'),
+                ('reconciled', '=', False),
+                ('credit', '>', 0),
+                ('account_id.account_type', '=', 'asset_receivable'),
+            ])
+            if not payment_lines:
+                continue
+            for invoice in invoices:
+                lines = payment_lines.filtered(
+                    lambda l: l.account_id == invoice.partner_id
+                    .property_account_receivable_id)
+                for line in lines.filtered(lambda l: not l.reconciled):
+                    invoice.js_assign_outstanding_line(line.id)
+
     def _product_income_account(self, product):
         """Akun pendapatan untuk satu produk pada invoice."""
         self.ensure_one()
@@ -473,7 +598,8 @@ class HotelReservation(models.Model):
         4. R43: tandai semua baris yang ditagih invoiced = True supaya
            tombol berikutnya hanya mengambil baris baru.
         5. Posting invoice — jurnal terbentuk (R44).
-        6. Pemakaian DP yang belum terpakai: Pertemuan 5.
+        6. Rekonsiliasi: DP/pembayaran yang belum dijodohkan langsung
+           dijodohkan dengan invoice ini (Pertemuan 5).
         """
         self._assert_state(
             ('confirmed', 'check_in', 'checked_out'), 'Buat Invoice')
@@ -535,6 +661,8 @@ class HotelReservation(models.Model):
             folio_lines.sudo().write({'invoiced': True})
             reservation.invoice_ids = [(4, move.id)]
             created |= move
+        # Langkah 6: rekonsiliasi pembayaran (DP) yang belum terpakai
+        self._reconcile_payments()
         # Buka invoice terakhir yang dibuat
         return {
             'type': 'ir.actions.act_window',
@@ -543,6 +671,30 @@ class HotelReservation(models.Model):
             'res_id': created[:1].id,
             'view_mode': 'form',
             'target': 'current',
+        }
+
+    def action_register_payment(self):
+        """Buka form pembayaran baru yang sudah terisi untuk reservasi
+        ini. Nilai bawaan: sisa DP bila belum lunas DP, selain itu sisa
+        tagihan. Validasi (partner, jumlah, posting) tetap di model
+        account.payment — tombol ini hanya pintu masuk."""
+        self.ensure_one()
+        default_amount = self.dp_due if self.dp_due > 0 else self.amount_due
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Catat Pembayaran',
+            'res_model': 'account.payment',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_partner_id': self.partner_id.id,
+                'default_payment_type': 'inbound',
+                'default_partner_type': 'customer',
+                'default_amount': default_amount,
+                'default_currency_id': self.currency_id.id,
+                'default_hotel_reservation_id': self.id,
+                'default_company_id': self.company_id.id,
+            },
         }
 
     # ---------------------------------------------------------------

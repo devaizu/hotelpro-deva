@@ -1,5 +1,7 @@
 from . import hotel_mixin
 from . import account_tax
+from . import account_payment
+from . import hotel_company
 from . import hotel_room_type
 from . import hotel_room
 from . import hotel_room_closure

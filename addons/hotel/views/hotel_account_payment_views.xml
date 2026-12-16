@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Tambahkan tautan reservasi pada form pembayaran (Pertemuan 5).
+         Validasi tetap di model account.payment. -->
+    <record id="view_account_payment_form_hotel" model="ir.ui.view">
+        <field name="name">account.payment.form.hotel</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="hotel_reservation_id"
+                       domain="[('partner_id', '=', partner_id),
+                                ('state', 'not in', ('cancelled', 'no_show'))]"/>
+            </field>
+        </field>
+    </record>
+</odoo>
