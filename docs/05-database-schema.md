@@ -16,6 +16,7 @@ Kategori yang dijual. Tamu memesan tipe, bukan nomor kamar.
 | base_rate | `base_rate` | Monetary | Tarif dasar per malam |
 | extra_adult_charge | `extra_adult_charge` | Monetary | Biaya per dewasa tambahan / malam |
 | extra_child_charge | `extra_child_charge` | Monetary | Biaya per anak tambahan / malam |
+| product_id | `product_id` | Many2one → product.product | Produk kamar — menentukan akun pendapatan saat malam ditagih lewat Buat Invoice (wajib diisi sebelum invoicing) |
 
 Relasi keluar: `room_ids` (One2many → hotel.room), `rate_plan_ids` (One2many → hotel.rate.plan).
 
@@ -46,6 +47,8 @@ Aturan: kamar `maintenance`/`blocked` tidak boleh dijual (tidak dapat ditetapkan
 | meal_package | `meal_package` | Selection | `none` / `breakfast` / `half_board` / `full_board` |
 | base_rate | `base_rate` | Monetary | Tarif dasar paket |
 | is_default | `is_default` | Boolean | Satu default per tipe kamar (constraint) |
+| is_net_price | `is_net_price` | Boolean | **Varian A (LIK-03)**: tarif sudah termasuk service charge + PBJT; sistem memecah mundur DPP = tarif ÷ (1 + pajak gabungan). Constraint: wajib memakai pajak `price_include` |
+| tax_ids | `tax_ids` | Many2many → account.tax | Pajak malam (mesin pajak Odoo), default Service Charge 10% lalu PBJT 10% — tarif di record, bukan di kode |
 
 Relasi: `season_ids` (One2many → hotel.rate.season), `override_ids` terkait via tanggal (lihat §4).
 
@@ -110,18 +113,39 @@ Satu baris per malam. **Kenapa per malam**: tarif bisa beda tiap malam (akhir pe
 | date | `date` | Date | Tanggal malam (check-in s/d sehari sebelum check-out) |
 | rate | `rate` | Monetary | Tarif malam itu, **sudah final** |
 | rate_source | `rate_source` | Selection | Asal tarif: `override` / `season` / `base` — untuk audit |
+| invoiced | `invoiced` | Boolean | Diisi True oleh tombol Buat Invoice; malam yang sudah ditagih tidak boleh diubah/dihapus |
 
 Aturan penting:
 - `rate` yang sudah ada **tidak berubah** walau tarif musiman diubah kemudian — kecuali tipe kamar atau rate plan reservasi diganti (maka baris malam dihitung ulang).
 - Malam yang sudah ditagihkan **tidak boleh dihapus**.
 - Tanggal `date` unik per reservasi.
 
-## 8. Model Bawaan Odoo yang Dipakai
+## 8. hotel.folio.line — Baris Folio (Charge Tambahan)
+
+Tagihan di luar tarif malam (laundry, minibar, restoran, early check-in, late check-out, kerusakan) selama tamu menginap (Pertemuan 4).
+
+| Kolom | Field Odoo | Tipe | Keterangan |
+|-------|-----------|------|------------|
+| id | — | integer | PK |
+| reservation_id | `reservation_id` | Many2one → hotel.reservation | Wajib; ondelete restrict. Hanya reservasi terbuka (Pending/Confirmed/Check-in) — R37 |
+| date | `date` | Date | Tanggal charge; default hari ini |
+| category | `category` | Selection | `laundry` / `minibar` / `restaurant` / `early_checkin` / `late_checkout` / `damage` / `other` |
+| product_id | `product_id` | Many2one → product.product | Wajib; produk menentukan akun pendapatan **dan** pajak baris ini |
+| quantity | `quantity` | Float | Qty, wajib > 0 |
+| price_unit | `price_unit` | Monetary | Harga satuan, tidak boleh negatif |
+| amount | `amount` | Monetary | Computed/store: Qty × Harga Satuan (DPP sebelum pajak) |
+| tax_ids | `tax_ids` | Many2many → account.tax | Computed/store: pajak penjualan produk — tidak diketik manual (R40) |
+| invoiced | `invoiced` | Boolean | Ditandai oleh Buat Invoice; baris yang sudah ditagih tidak boleh diubah/dihapus (R38) |
+
+## 9. Model Bawaan Odoo yang Dipakai
 
 | Model | Peran |
 |-------|-------|
 | `res.partner` | Tamu |
 | `res.users` | Staf (resepsionis, housekeeping, dll.) |
-| `ir.sequence` | Penomoran reservasi |
+| `ir.sequence` | Penomoran reservasi dan invoice |
 | `res.groups` / `ir.model.access` | Hak akses |
-| `account.move` | (fase berikutnya) invoice hasil check-out |
+| `product.product` | Produk kamar & produk charge (laundry, minibar, …); pembawa pajak penjualan |
+| `account.tax` | Mesin pajak Odoo — **Service Charge 10%** (urutan 1, `include_base_amount=True`, flag `hotel_is_service_charge`) dan **PBJT 10%** (urutan 2). Versi "Termasuk Harga" (`price_include`) untuk rate plan nett |
+| `account.account` | Akun kewajiban `21220010 Hutang PBJT`, `21220020 Hutang Service Charge` — kewajiban, bukan pendapatan |
+| `account.move` | Invoice hasil tombol Buat Invoice (`out_invoice`); posting-nya membentuk jurnal akuntansi |

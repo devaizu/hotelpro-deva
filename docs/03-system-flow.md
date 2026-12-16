@@ -46,7 +46,7 @@ Alur bisnis end-to-end, ditulis sebagai langkah bernomor. Diagram visual ada di 
 2. Backend mengecek status harus `check_in`, lalu memindahkan ke **Check-out**.
 3. Kamar fisik berubah **Kotor** (pemicu alur housekeeping).
 4. Reservasi dengan status Check-out **tidak bisa diubah tanggalnya** — malamnya sudah tertagih; dan tidak ada jalur kembali ke Check-in.
-5. Fase berikutnya (Pertemuan 4): folio menjadi invoice → jurnal akuntansi → pajak.
+5. Selama menginap, charge tambahan terkumpul di **folio**. Tombol **Buat Invoice** menjadikan malam + charge yang belum ditagih menjadi invoice (`account.move` out_invoice) yang langsung diposting menjadi **jurnal akuntansi** — pajak "++" (service lalu PBJT) dihitung mesin pajak Odoo (Pertemuan 4, R37–R45).
 
 ## G. Alur Pembatalan / No-show
 

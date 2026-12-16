@@ -12,6 +12,7 @@ erDiagram
     HOTEL_RATE_PLAN ||--o{ HOTEL_RESERVATION : "dipakai"
     HOTEL_ROOM |o--o{ HOTEL_RESERVATION : "ditetapkan pada (opsional)"
     HOTEL_RESERVATION ||--o{ HOTEL_RESERVATION_NIGHT : "punya malam"
+    HOTEL_RESERVATION ||--o{ HOTEL_FOLIO_LINE : "punya charge folio"
     RES_PARTNER ||--o{ HOTEL_RESERVATION : "membuat sebagai tamu"
 
     HOTEL_ROOM_TYPE {
@@ -41,6 +42,8 @@ erDiagram
         selection meal_package
         monetary base_rate
         bool is_default "satu default per tipe"
+        bool is_net_price "varian A: tarif sudah termasuk pajak"
+        many2many tax_ids "pajak malam (account.tax)"
     }
 
     HOTEL_RATE_SEASON {
@@ -83,6 +86,20 @@ erDiagram
         date date "unik per reservasi"
         monetary rate "final, tidak berubah"
         selection rate_source "override/season/base"
+        bool invoiced "ditandai Buat Invoice"
+    }
+
+    HOTEL_FOLIO_LINE {
+        int id PK
+        int reservation_id FK "harus reservasi terbuka (R37)"
+        date date "tanggal charge"
+        selection category "laundry/minibar/restaurant/dll"
+        int product_id FK "akun pendapatan + pajak dari produk"
+        float quantity "min 1"
+        monetary price_unit "tidak negatif"
+        monetary amount "qty x harga (DPP)"
+        many2many tax_ids "computed dari produk (R40)"
+        bool invoiced "sudah ditagih, tetap (R38)"
     }
 
     RES_PARTNER {
@@ -98,6 +115,8 @@ erDiagram
 3. **Rate plan → musim & override** (1:N): perubahan harga terhadap tarif dasar. Urutan kekuatan: **override > musim prioritas tertinggi > tarif dasar**.
 4. **Reservasi → baris malam** (1:N): jumlah baris = jumlah malam (check-out tidak dihitung). Baris menyimpan tarif final per tanggal.
 5. **res.partner → reservasi** (1:N): tamu memakai model kontak bawaan Odoo, tidak ada tabel tamu baru — satu data untuk semuanya (ERP).
+6. **Reservasi → baris folio** (1:N): charge tambahan (minibar, laundry, …) selama menginap. Pajak baris diwarisi dari produknya (R40); baris yang sudah masuk invoice dikunci (R38).
+7. **Baris malam + baris folio → invoice (`account.move`)**: tombol Buat Invoice menjadikan baris yang **belum** `invoiced` menjadi invoice — baris malam memakai pajak rate plan, baris folio pajak produknya (R43, R44).
 
 ## Jalan Nyata Antar-Entitas (bukan FK, tapi logika)
 

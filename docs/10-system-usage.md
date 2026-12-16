@@ -19,6 +19,9 @@ Dilakukan oleh **Manajer** (atau developer), sekali di awal:
 | 3 | **Rate plan** | Deluxe "Room Only" Rp600.000, ditandai **default** |
 | 4 | **Musim** | "Akhir Pekan": Jumat & Sabtu, +20% (adjustment percent 20), prioritas 10 |
 | 5 | **Override** | 31 Desember, tarif tetap Rp1.200.000 |
+| 6 | **Pajak** (`account.tax`, dibuat otomatis saat install) | Service Charge 10% (urutan 1, memengaruhi dasar PBJT) dan PBJT 10% (urutan 2) — plus versi "Termasuk Harga" untuk rate plan nett |
+| 7 | **Rate plan nett** (varian A) | Deluxe "Room Only Nett" Rp1.210.000, `is_net_price` ✓, pajak versi Termasuk Harga |
+| 8 | **Produk charge + kamar** | Tipe kamar diisi produk kamar; produk charge: Laundry Rp50.000, Minibar Rp25.000 (masing-masing berpajak "++") |
 
 ## 2. Alur Kerja per Peran
 
@@ -30,7 +33,9 @@ Dilakukan oleh **Manajer** (atau developer), sekali di awal:
 4. **Konfirmasi** saat kesepakatan pasti (mis. DP).
 5. **Check-in**: tetapkan kamar fisik (milik tipe reservasi, tidak Perbaikan/Diblokir), lalu klik Check-in. Tanpa kamar fisik, tombol ditolak dengan pesan Indonesia.
 6. **Check-out** saat tamu pulang; kamar otomatis menjadi Kotor.
-7. Untuk pembatalan: **Batal** (Pending/Confirmed saja) atau **No-show** bila tamu tak datang.
+7. **Catat charge folio** selama tamu menginap (minibar, laundry, restoran): tab Folio di reservasi → tambah baris, pilih kategori & produk, qty, harga. Pajak terisi otomatis dari produk — jangan diketik manual. Charge hanya bisa untuk reservasi Pending/Confirmed/Check-in.
+8. Klik **Buat Invoice**: semua malam + charge yang belum ditagih menjadi invoice yang langsung diposting (jurnal terbentuk). Ingin menagih sebagian? Tagih dulu, charge susulan nanti masuk invoice berikutnya.
+9. Untuk pembatalan: **Batal** (Pending/Confirmed saja) atau **No-show** bila tamu tak datang.
 
 ### Housekeeping — kebersihan kamar
 
@@ -45,14 +50,16 @@ Dilakukan oleh **Manajer** (atau developer), sekali di awal:
 2. Blokir kamar (Diblokir) untuk keperluan khusus; buka blokir sebelum kamar boleh dijual lagi.
 3. Pantau daftar reservasi per status; periksa baris malam bila tamu mempertanyakan rincian harga.
 
-### Akuntansi — persiapan penagihan
+### Akuntansi — penagihan & pembukuan
 
-1. Lihat reservasi berstatus Check-out beserta totalnya untuk penagihan (integrasi invoice masuk fase Pertemuan 4).
-2. Tidak mengubah data reservasi — hanya membaca.
+1. Ringkasan reservasi menampilkan Subtotal (DPP), Service, PBJT, Total — untuk rate plan nett pecahannya tetap tampil terpisah (dipecah mundur).
+2. Invoice hasil Buat Invoice sudah terposting otomatis; periksa jurnalnya: debit Piutang Usaha, kredit Pendapatan + Hutang Service Charge + Hutang PBJT — total harus seimbang.
+3. Setoran PBJT ke pemda dan pembagian service charge ke karyawan dicatat manual oleh Akuntansi (di luar sistem ini).
+4. Tidak mengubah data operasional reservasi — hanya membaca.
 
 ## 3. Skenario Uji Manual (kriteria selesai)
 
-Catat hasil uji di `docs/uji/reservasi.md`. Skenario anti-double-booking (ketersediaan, partisi tanggal, kamar ganda, aksi ubah) dicatat terpisah di `docs/uji/anti-double-booking.md` sesuai LIK-02. Setiap baris "harus" bisa dibuktikan langsung di Odoo:
+Catat hasil uji di `docs/uji/reservasi.md`. Skenario anti-double-booking (ketersediaan, partisi tanggal, kamar ganda, aksi ubah) dicatat terpisah di `docs/uji/anti-double-booking.md` sesuai LIK-02. Skenario folio, pajak "++" dan jurnal (U15–U20) dibuktikan di `docs/akuntansi/lik-03.md` sesuai LIK-03. Setiap baris "harus" bisa dibuktikan langsung di Odoo:
 
 | # | Skenario | Hasil yang diharapkan |
 |---|----------|----------------------|
@@ -70,6 +77,12 @@ Catat hasil uji di `docs/uji/reservasi.md`. Skenario anti-double-booking (keters
 | U12 | Coba hapus reservasi | Diblokir — gunakan Batal/No-show |
 | U13 | Membuat 2 rate plan default untuk satu tipe kamar | Ditolak oleh constraint |
 | U14 | Set kamar 201 Perbaikan, coba tetapkan ke reservasi | Ditolak — kamar perbaikan tidak dijual |
+| U15 | Tambah minibar Rp25.000 ke reservasi Check-in, lalu Buat Invoice | Invoice berisi malam + minibar; total = subtotal + service 10% + PBJT 10% (pajak "++") |
+| U16 | Tambah charge susulan, Buat Invoice lagi | Invoice kedua hanya berisi charge baru — tidak tertagih dua kali |
+| U17 | Coba ubah/hapus baris yang sudah ditagih | Ditolak; hapus oleh non-Manager juga ditolak |
+| U18 | Tambah charge ke reservasi Dibatalkan / No-show | Ditolak dengan pesan Bahasa Indonesia |
+| U19 | Buat Invoice dengan rate plan nett Rp1.210.000 × 2 malam + laundry & minibar | Total Rp2.541.000; jurnal seimbang; service 210.000 & PBJT 231.000 tampil terpisah |
+| U20 | Rate plan nett kena musim akhir pekan +20% | Harga jual jadi Rp1.452.000 nett; pemecahan pajak ikut menyesuaikan |
 
 ## 4. Tips Harian
 

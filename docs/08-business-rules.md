@@ -89,6 +89,33 @@ Aturan induk: **jumlah reservasi yang memegang stok (Confirmed, Check-in, Check-
 | R35 | Pengecekan stok hidup di **model** dengan **penguncian database** `SELECT … FOR UPDATE` pada baris tipe kamar sebelum menghitung stok — mencegah race condition dua permintaan bersamaan untuk kamar terakhir. Pengecekan di form/onchange **tidak memadai** karena hanya server yang bisa mengunci database. |
 | R36 | Skenario varian LIK-01 ikut dicek terhadap stok — mis. varian A: perpanjangan yang membuat reservasi mencakup malam Sabtu tetap wajib minimal 2 malam **dan** tidak boleh menabrak stok malam yang ditambahkan. |
 
+## Kelompok 8 — Folio, Pajak "++" & Invoice (Pertemuan 4, LIK-03 varian A)
+
+| # | Aturan |
+|---|--------|
+| R37 | Charge folio hanya bisa ditambahkan ke reservasi berstatus **Pending, Confirmed, atau Check-in** — bukan Dibatalkan/No-show. |
+| R38 | Baris (malam maupun folio) yang sudah masuk invoice (`invoiced=True`) **tidak boleh diubah atau dihapus** — invoice yang sudah terbit tidak berubah diam-diam. |
+| R39 | Hanya **Manager** boleh menghapus charge folio yang belum ditagih. |
+| R40 | Pajak baris folio dan baris malam **diambil dari pajak produk/rate plan** (`account.tax`), tidak diketik manual dan tidak ditulis sebagai angka di kode Python. |
+| R41 | Urutan pajak "++": **service charge dihitung dulu**, PBJT dihitung dari harga + service charge (total pungutan 21%, bukan 20%). Diatur lewat urutan `account.tax` dengan `include_base_amount` pada service charge. |
+| R42 | Tombol **Buat Invoice** menolak reservasi berstatus Pending, Dibatalkan, atau No-show. |
+| R43 | **Anti tagihan ganda**: Buat Invoice hanya mengambil baris malam + folio yang **belum** `invoiced`, lalu menandai semuanya `invoiced=True`; invoice berikutnya hanya berisi baris baru (minibar susulan → invoice kedua berisi minibar saja). |
+| R44 | Invoice diposting (`action_post`) dan jurnalnya **seimbang**: debit Piutang Usaha = total ditagih; kredit Pendapatan produk, Hutang Service Charge, Hutang PBJT. |
+| R45 | **Varian A — harga nett**: rate plan `is_net_price` dijual dengan tarif yang **sudah termasuk** service + PBJT; sistem memecah mundur DPP = tarif ÷ (1 + pajak gabungan), wajib memakai pajak `price_include`. Musim tetap mengubah harga jual; pemecahan pajaknya mengikuti. |
+
+### Contoh Angka 3 (wajib lulus sebagai test)
+
+Rate plan nett Rp1.210.000/malam × 2 malam + laundry 50.000 + minibar 2×25.000:
+
+| Komponen | Hitungan | Jumlah |
+|----------|----------|--------|
+| Subtotal campuran (DPP efektif) | 2.000.000 (dipecah dari nett) + 100.000 | Rp2.100.000 |
+| Service charge 10% | 10% × 2.100.000 | Rp210.000 |
+| PBJT 10% | 10% × (2.100.000 + 210.000) | Rp231.000 |
+| **Total ditagih** | | **Rp2.541.000** |
+
+Pemecahan mundur nett: 1.210.000 ÷ 1,21 = DPP 1.000.000 + service 100.000 + PBJT 110.000 per malam.
+
 ## Kesalahan AI yang Sering Muncul (daftar periksa saat review)
 
 Ketika meninjau kode (pun dari Claude), pastikan tidak ada ini:
@@ -98,6 +125,10 @@ Ketika meninjau kode (pun dari Claude), pastikan tidak ada ini:
 3. Pengecekan status hanya di tombol view (`invisible`), tidak di method — melanggar R17.
 4. Constraint kapasitas memakai kapasitas **bawaan** alih-alih **maksimal** — melanggar R11.
 5. Field uang memakai Float — melanggar R24.
+6. DP/charge dicatat sebagai pendapatan langsung — service charge dan PBJT adalah **kewajiban** (Hutang Service Charge, Hutang PBJT), melanggar R44.
+7. Pajak diketik manual di form atau ditulis sebagai angka di kode — melanggar R40.
+8. Buat Invoice mengambil ulang baris yang sudah `invoiced` sehingga tamu tertagih dua kali — melanggar R43.
+9. Rate plan nett ditambahkan pajak di atas tarif alih-alih dipecah mundur — melanggar R45.
 
 ## Kriteria Selesai (dapat diuji tangan di Odoo)
 
@@ -106,3 +137,6 @@ Ketika meninjau kode (pun dari Claude), pastikan tidak ada ini:
 - Check-in tanpa kamar fisik **ditolak**.
 - Mengubah musim tarif **tidak mengubah** tarif baris malam reservasi lama.
 - Tamu melebihi kapasitas maksimal **ditolak**; tamu = kapasitas maksimal **lolos** (dengan biaya tambahan di atas kapasitas bawaan).
+- Buat Invoice pada rate plan nett menghasilkan total **Rp2.541.000** (Contoh Angka 3), jurnal seimbang, service & PBJT tampil terpisah.
+- Invoice kedua setelah minibar susulan hanya berisi minibar — tidak tertagih dua kali.
+- Charge di reservasi Dibatalkan ditolak; baris yang sudah ditagih tidak bisa diubah/dihapus; hapus charge oleh non-Manager ditolak.

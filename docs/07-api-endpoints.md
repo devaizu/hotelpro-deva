@@ -104,6 +104,34 @@ Contoh payload check-in:
 | Ubah status housekeeping | `hotel.room` → `write` field `housekeeping_status` |
 | Daftar kamar per status | `hotel.room` → `search_read` dengan domain status |
 
+### 3.4 Folio, charge & invoice (Pertemuan 4)
+
+| Kebutuhan | Model / Method | Catatan |
+|-----------|----------------|---------|
+| Daftar charge folio | `hotel.folio.line` → `search_read` | domain `[('reservation_id','=',<id>)]`; baca `category`, `amount`, `tax_ids`, `invoiced` |
+| Tambah charge | `hotel.folio.line` → `create` | Ditolak (R37) bila reservasi Dibatalkan/No-show; pajak diisi otomatis dari produk (R40) — client tidak mengirim `tax_ids` |
+| Ubah charge | `write` | Ditolak (R38) bila sudah `invoiced` |
+| Hapus charge | `unlink` | Ditolak kecuali Manager (R39); baris `invoiced` tidak bisa dihapus |
+| Buat invoice | `hotel.reservation` → `action_create_invoice` | Valid dari Confirmed/Check-in/Check-out (R42); mengambil baris belum `invoiced`, membuat `account.move` `out_invoice`, posting → jurnal (R44); panggilan berikutnya hanya baris baru (R43) |
+
+Contoh payload tambah charge folio:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "call",
+  "params": {
+    "service": "object",
+    "method": "execute_kw",
+    "args": ["hotelpro", 2, "APIKEY|PASSWORD",
+             "hotel.folio.line", "create",
+             [{"reservation_id": 42, "date": "2026-12-17",
+               "category": "minibar", "product_id": 7,
+               "quantity": 2, "price_unit": 25000}], {}]
+  }
+}
+```
+
 ## 4. Format Error
 
 Error ORM Odoo tiba sebagai `rpc_error` JSON-RPC. `data.message` berisi pesan `ValidationError` berbahasa Indonesia — Flutter menampilkan pesan itu apa adanya (jangan diparsing/diterjemahkan ulang di client), contoh:
@@ -112,6 +140,10 @@ Error ORM Odoo tiba sebagai `rpc_error` JSON-RPC. `data.message` berisi pesan `V
 - `Check-in hanya boleh dari status Confirmed.`
 - `Kamar fisik wajib ditetapkan sebelum check-in.`
 - `Jumlah tamu melebihi kapasitas maksimal tipe kamar.`
+- `Charge hanya boleh ditambahkan ke reservasi berstatus Pending, Confirmed, atau Check-in.`
+- `Baris folio yang sudah ditagih tidak boleh diubah.`
+- `Hanya Manager yang boleh menghapus charge folio.`
+- `Semua baris RES/2026/0001 sudah ditagih. Tidak ada baris baru untuk diinvoice.`
 
 Client **tidak boleh** membuat duplikat validasi ini — backend adalah sumber kebenaran; client hanya menampilkan.
 
