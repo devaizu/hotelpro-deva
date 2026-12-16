@@ -9,7 +9,7 @@
         <field name="arch" type="xml">
             <field name="partner_id" position="after">
                 <field name="hotel_reservation_id"
-                       domain="[('partner_id', '=', partner_id),
+                       domain="[('invoice_partner_id', '=', partner_id),
                                 ('state', 'not in', ('cancelled', 'no_show'))]"/>
             </field>
         </field>

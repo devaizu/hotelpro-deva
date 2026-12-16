@@ -14,19 +14,19 @@ class AccountPayment(models.Model):
 
     @api.constrains('hotel_reservation_id', 'partner_id')
     def _check_partner_matches_reservation(self):
-        """Pembayaran reservasi harus atas nama tamu/pemilik reservasi —
-        pembayaran partner lain akan mengotori piutang partner yang
-        salah. Tamu korporat (invoice ke perusahaan) menyusul di fase 2."""
+        """Pembayaran reservasi harus atas nama pihak yang ditagih —
+        tamu reservasi biasa, atau perusahaan untuk reservasi korporat
+        (piutangnya memang dipegang perusahaan)."""
         for payment in self:
             reservation = payment.hotel_reservation_id
             if (reservation and payment.partner_id
-                    and payment.partner_id != reservation.partner_id):
+                    and payment.partner_id != reservation.invoice_partner_id):
                 raise ValidationError(
-                    'Pembayaran atas nama %s tidak cocok dengan tamu '
-                    'reservasi %s (%s).' % (
+                    'Pembayaran atas nama %s tidak cocok dengan pihak '
+                    'yang ditagih reservasi %s (%s).' % (
                         payment.partner_id.display_name,
                         reservation.name,
-                        reservation.partner_id.display_name))
+                        reservation.invoice_partner_id.display_name))
 
     def action_post(self):
         """Posting pembayaran reservasi:

@@ -35,6 +35,9 @@
                     <group>
                         <group string="Tamu">
                             <field name="partner_id"/>
+                            <field name="corporate_id"/>
+                            <field name="invoice_partner_id" readonly="1"
+                                   invisible="not corporate_id"/>
                             <field name="adults"/>
                             <field name="children"/>
                             <field name="children_below_6"/>

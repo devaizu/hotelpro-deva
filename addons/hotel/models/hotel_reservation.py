@@ -8,7 +8,7 @@ from odoo.exceptions import ValidationError
 class HotelReservation(models.Model):
     _name = 'hotel.reservation'
     _description = 'Reservasi Kamar'
-    _inherit = ['hotel.currency.mixin']
+    _inherit = ['mail.thread', 'hotel.currency.mixin']
     _order = 'check_in desc, id desc'
 
     company_id = fields.Many2one(
@@ -24,6 +24,18 @@ class HotelReservation(models.Model):
     )
     partner_id = fields.Many2one(
         'res.partner', string='Tamu', required=True, ondelete='restrict')
+    corporate_id = fields.Many2one(
+        'res.partner', string='Perusahaan',
+        ondelete='restrict',
+        help='Tamu korporat: karyawan yang menginap atas biaya '
+             'perusahaan. Bila diisi, pihak yang ditagih dan pemegang '
+             'piutang adalah perusahaan ini, bukan tamu (Pertemuan 5).')
+    invoice_partner_id = fields.Many2one(
+        'res.partner', string='Pihak yang Ditagih',
+        compute='_compute_invoice_partner_id',
+        store=True,
+        help='Perusahaan bila reservasi korporat, selain itu tamu '
+             'reservasi. Invoice dan pembayaran mengikuti pihak ini.')
     room_type_id = fields.Many2one(
         'hotel.room.type', string='Tipe Kamar', required=True, ondelete='restrict')
     rate_plan_id = fields.Many2one(
@@ -412,12 +424,23 @@ class HotelReservation(models.Model):
         })
 
     def action_check_out(self):
-        """Check-out: Check-in -> Check-out. Kamar menjadi Kotor (R19)."""
+        """Check-out: Check-in -> Check-out. Kamar menjadi Kotor (R19).
+        Check-out dengan sisa tagihan diIZINKAN — tamu korporat memang
+        bisa pulang sebelum perusahaannya membayar — tetapi dicatat di
+        riwayat dan muncul sebagai pengecualian di night audit."""
         self._assert_state(('check_in',), 'Check-out')
         self.write({'state': 'checked_out'})
         self.mapped('room_id').write({
             'housekeeping_status': 'dirty',
         })
+        for reservation in self:
+            if reservation.amount_due > 0:
+                reservation.message_post(
+                    body='Check-out dengan sisa tagihan %s (%s belum '
+                         'lunas).' % (
+                             reservation.currency_id.format(
+                                 reservation.amount_due),
+                             reservation.invoice_partner_id.display_name))
 
     def action_cancel(self):
         """Batal: hanya dari Pending atau Confirmed, sebelum check-in."""
@@ -488,6 +511,30 @@ class HotelReservation(models.Model):
         currency_field='currency_id',
         help='DP yang belum dibayar: dp_amount dikurangi jumlah yang '
              'sudah dibayar (minimal 0).')
+
+    @api.depends('corporate_id', 'partner_id')
+    def _compute_invoice_partner_id(self):
+        for reservation in self:
+            reservation.invoice_partner_id = (
+                reservation.corporate_id or reservation.partner_id)
+
+    @api.constrains('corporate_id')
+    def _check_corporate(self):
+        """Perusahaan penagih harus benar-benar kontak perusahaan dan
+        bukan orang tamu itu sendiri."""
+        for reservation in self:
+            corporate = reservation.corporate_id
+            if not corporate:
+                continue
+            if not corporate.is_company:
+                raise ValidationError(
+                    'Perusahaan penagih %s harus kontak bertipe '
+                    'Perusahaan, bukan perorangan.' % corporate.display_name)
+            if corporate == reservation.partner_id:
+                raise ValidationError(
+                    'Perusahaan penagih tidak boleh sama dengan tamu '
+                    'reservasi. Isi Perusahaan hanya bila tamu menginap '
+                    'atas biaya perusahaan.')
 
     # Status pembayaran yang dianggap sudah dicatat. Odoo 18: jurnal
     # diposting = 'in_process'; setelah dijodohkan dengan invoice =
@@ -642,10 +689,11 @@ class HotelReservation(models.Model):
                     folio.product_id, folio.tax_ids, folio.quantity,
                     folio.price_unit, folio.product_id.display_name))
 
-            # Langkah 3: invoice ke pihak yang ditagih
+            # Langkah 3: invoice ke pihak yang ditagih — perusahaan
+            # bila reservasi korporat, selain itu tamu (Pertemuan 5)
             move = self.env['account.move'].create({
                 'move_type': 'out_invoice',
-                'partner_id': reservation.partner_id.id,
+                'partner_id': reservation.invoice_partner_id.id,
                 'invoice_date': fields.Date.context_today(self),
                 'ref': reservation.name,
                 'invoice_line_ids': [(0, 0, vals) for vals in line_vals],
@@ -687,7 +735,7 @@ class HotelReservation(models.Model):
             'view_mode': 'form',
             'target': 'new',
             'context': {
-                'default_partner_id': self.partner_id.id,
+                'default_partner_id': self.invoice_partner_id.id,
                 'default_payment_type': 'inbound',
                 'default_partner_type': 'customer',
                 'default_amount': default_amount,
