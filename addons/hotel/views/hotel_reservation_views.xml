@@ -35,7 +35,9 @@
                     <group>
                         <group string="Tamu">
                             <field name="partner_id"/>
-                            <field name="corporate_id"/>
+                            <field name="corporate_id"
+       context="{'default_company_type': 'company',
+                 'default_is_company': True}"/>
                             <field name="invoice_partner_id" readonly="1"
                                    invisible="not corporate_id"/>
                             <field name="adults"/>
