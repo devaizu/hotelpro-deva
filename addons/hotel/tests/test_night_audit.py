@@ -152,6 +152,15 @@ class TestTutupHariRules(TestNightAuditBase):
         audit.action_close()  # create+write via user resepsionis
         self.assertEqual(audit.with_user(user).audit_date, D_SENIN)
 
+    def test_night_audit_tertutup_tidak_bisa_dihapus(self):
+        """Record audit yang sudah ditutup tidak boleh dihapus —
+        snapshot laporan bersifat final (kejadian nyata: record 16 Des
+        terhapus, snapshot asli hilang)."""
+        audit = self._new_audit(D_SENIN)
+        audit.action_close()
+        with self.assertRaises(ValidationError):
+            audit.unlink()
+
     def test_dua_kali_tutup_hari_sama_ditolak(self):
         """Satu hari bisnis hanya bisa ditutup satu kali - constraint
         unik (audit_date, company_id) menolak record kedua."""

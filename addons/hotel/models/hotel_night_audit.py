@@ -77,6 +77,19 @@ class HotelNightAudit(models.Model):
          'Satu hari bisnis hanya bisa ditutup satu kali.'),
     ]
 
+    def unlink(self):
+        """Night audit yang sudah ditutup tidak boleh dihapus: snapshot
+        statistik dan kunci folio adalah laporan yang sudah final.
+        Kehilangan record audit membuat laporan hari itu tidak bisa
+        diaudit ulang (kejadian nyata: record 16 Des terhapus dan
+        snapshot asli hilang)."""
+        if self.filtered('closed_at'):
+            raise ValidationError(
+                'Night audit yang sudah ditutup tidak boleh dihapus — '
+                'laporan hari bisnis bersifat final dan menjadi dasar '
+                'kunci folio.')
+        return super().unlink()
+
     # ---------------------------------------------------------------
     # Pengecualian sebelum menutup hari (Pertemuan 5 bagian 4)
     # ---------------------------------------------------------------
