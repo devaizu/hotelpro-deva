@@ -46,7 +46,8 @@ class HotelReservation(models.Model):
         help='Boleh kosong sampai check-in. Wajib sudah ditetapkan '
              'paling lambat saat check-in.')
     check_in = fields.Date(
-        string='Check-in', required=True, tracking=True)
+        string='Check-in', required=True, tracking=True,
+        default=lambda self: self._default_check_in_date())
     check_out = fields.Date(
         string='Check-out', required=True, tracking=True)
     adults = fields.Integer(string='Dewasa', required=True, default=1)
@@ -138,6 +139,19 @@ class HotelReservation(models.Model):
         store=True,
         help='DPP + Service Charge + PBJT + baris folio — jumlah yang '
              'masuk invoice.')
+
+    # ---------------------------------------------------------------
+    # Default hari bisnis
+    # ---------------------------------------------------------------
+
+    @api.model
+    def _default_check_in_date(self):
+        """Hari bisnis aktif: audit terakhir + 1 hari. Bila belum ada
+        night audit sama sekali, pakai hari kalender hari ini."""
+        company = self.env.company
+        if company.sudo().hotel_audit_date:
+            return company.sudo().hotel_audit_date + timedelta(days=1)
+        return fields.Date.context_today(self)
 
     # ---------------------------------------------------------------
     # Hitungan tarif

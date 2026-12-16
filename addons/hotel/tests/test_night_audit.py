@@ -97,6 +97,26 @@ class TestNightAuditBase(TransactionCase):
 
 
 @tagged('post_install', '-at_install')
+class TestDefaultCheckInHariBisnis(TestNightAuditBase):
+    """Default check-in reservasi baru = hari bisnis aktif
+    (audit terakhir + 1 hari); sebelum ada audit = hari kalender."""
+
+    def test_default_sebelum_audit_adalah_hari_ini(self):
+        """Bila belum ada night audit, default check-in = hari kalender."""
+        default = self.Reservation._default_check_in_date()
+        self.assertEqual(default, date.today())
+
+    def test_default_setelah_audit_adalah_hari_bisnis(self):
+        """Setelah audit 15 Des ditutup, reservasi baru default
+        check-in = 16 Des (audit terakhir + 1)."""
+        self._new_audit(D_SENIN).action_close()
+        self._new_audit(D_SELASA).action_close()
+        self.assertEqual(self.company.hotel_audit_date, D_SELASA)
+        default = self.Reservation._default_check_in_date()
+        self.assertEqual(default, D_RABU)
+
+
+@tagged('post_install', '-at_install')
 class TestTutupHariRules(TestNightAuditBase):
     """Aturan Tutup Hari: tanggal, berurutan, tamu belum check-out."""
 
