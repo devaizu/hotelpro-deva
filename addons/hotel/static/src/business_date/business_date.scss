@@ -1,5 +1,6 @@
 // Hari bisnis di tengah navbar: di antara menu kiri (apps/breadcrumb)
-// dan area notifikasi kanan.
+// dan area notifikasi kanan. Warna mengikuti navbar (inherit), bukan
+// variabel SCSS tema yang tidak tersedia di Odoo 18.
 .o_main_navbar {
     position: relative;
 }
@@ -15,15 +16,14 @@
     pointer-events: auto;
 
     .o_business_date_label {
-        color: $o-main-navbar-text-color;
-        opacity: 0.7;
+        color: rgba(255, 255, 255, 0.75);
         font-size: 0.8rem;
         text-transform: uppercase;
         letter-spacing: 0.03em;
     }
 
     .o_business_date_value {
-        color: $o-main-navbar-text-color;
+        color: #fff;
         font-size: 0.95rem;
     }
 }
