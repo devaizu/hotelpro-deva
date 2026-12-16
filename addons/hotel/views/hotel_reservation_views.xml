@@ -209,10 +209,10 @@
         <field name="tag">hotel.detail_availability</field>
     </record>
 
-    <menuitem id="menu_hotel_operations" name="Operasional"
-              parent="menu_hotel_root" sequence="20"/>
+    <menuitem id="menu_hotel_front_office" name="Front Office"
+              parent="menu_hotel_root" sequence="10"/>
     <menuitem id="menu_hotel_detail_availability" name="Detail Availability"
-              parent="menu_hotel_operations" action="action_hotel_detail_availability" sequence="15"/>
+              parent="menu_hotel_front_office" action="action_hotel_detail_availability" sequence="15"/>
     <menuitem id="menu_hotel_reservation" name="Reservasi"
-              parent="menu_hotel_operations" action="action_hotel_reservation" sequence="10"/>
+              parent="menu_hotel_front_office" action="action_hotel_reservation" sequence="10"/>
 </odoo>

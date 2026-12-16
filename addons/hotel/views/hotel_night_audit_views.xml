@@ -76,6 +76,6 @@
     </record>
 
     <menuitem id="menu_hotel_night_audit" name="Night Audit"
-              parent="menu_hotel_operations"
-              action="action_hotel_night_audit" sequence="5"/>
+              parent="menu_hotel_front_office"
+              action="action_hotel_night_audit" sequence="30"/>
 </odoo>

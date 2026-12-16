@@ -115,7 +115,7 @@
     </record>
 
     <menuitem id="menu_hotel_room_plan" name="Room Plan"
-              parent="menu_hotel_operations" action="action_hotel_room_plan_grid" sequence="20"/>
+              parent="menu_hotel_front_office" action="action_hotel_room_plan_grid" sequence="20"/>
 
     <!-- Housekeeping: kanban per status kebersihan, hanya grup Housekeeping ke atas -->
     <record id="action_hotel_housekeeping" model="ir.actions.act_window">
@@ -131,7 +131,10 @@
         </field>
     </record>
 
+    <!-- Seksi Housekeeping: papan kebersihan kamar -->
+    <menuitem id="menu_hotel_housekeeping_section" name="Housekeeping"
+              parent="menu_hotel_root" sequence="20"/>
     <menuitem id="menu_hotel_housekeeping" name="Housekeeping"
-              parent="menu_hotel_operations" action="action_hotel_housekeeping"
-              groups="hotel.group_housekeeping" sequence="30"/>
+              parent="menu_hotel_housekeeping_section" action="action_hotel_housekeeping"
+              groups="hotel.group_housekeeping" sequence="10"/>
 </odoo>
