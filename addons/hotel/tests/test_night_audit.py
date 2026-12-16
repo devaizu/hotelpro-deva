@@ -123,6 +123,24 @@ class TestTutupHariRules(TestNightAuditBase):
         self._new_audit(D_RABU).action_close()
         self.assertEqual(self.company.hotel_audit_date, D_RABU)
 
+    def test_resepsionis_bisa_mengakses_night_audit(self):
+        """ACL: resepsionis (bukan superuser) bisa membaca & membuat
+        record night audit — tanpa ini menu tak muncul bagi user nyata."""
+        from odoo.exceptions import AccessError
+        user = self.env['res.users'].create({
+            'name': 'Resepsionis Audit',
+            'login': 'resepsionis_audit',
+            'company_id': self.company.id,
+            'company_ids': [(6, 0, [self.company.id])],
+            'groups_id': [(6, 0, [
+                self.env.ref('hotel.group_reception').id,
+                self.env.ref('base.group_user').id,
+            ])],
+        })
+        audit = self._new_audit(D_SENIN).with_user(user)
+        audit.action_close()  # create+write via user resepsionis
+        self.assertEqual(audit.with_user(user).audit_date, D_SENIN)
+
     def test_dua_kali_tutup_hari_sama_ditolak(self):
         """Satu hari bisnis hanya bisa ditutup satu kali - constraint
         unik (audit_date, company_id) menolak record kedua."""

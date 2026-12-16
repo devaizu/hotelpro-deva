@@ -223,8 +223,11 @@ class HotelNightAudit(models.Model):
             **self._day_stats(),
         })
 
-        # Langkah 6: kunci folio mulai tanggal ini
-        company.hotel_audit_date = audit_date
+        # Langkah 6: kunci folio mulai tanggal ini. sudo(): penunjuk
+        # hari bisnis di perusahaan adalah operasi sistem dari tombol
+        # Tutup Hari — pengguna biasa tidak punya hak write res.company
+        # (pola sama dengan penanda invoiced di Buat Invoice).
+        company.sudo().hotel_audit_date = audit_date
         return {
             'type': 'ir.actions.act_window',
             'name': 'Night Audit',
