@@ -1,0 +1,36 @@
+// Hari bisnis di tengah navbar: di antara menu kiri (apps/breadcrumb)
+// dan area notifikasi kanan.
+.o_main_navbar {
+    position: relative;
+}
+
+.o_business_date {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 100%;
+    pointer-events: auto;
+
+    .o_business_date_label {
+        color: $o-main-navbar-text-color;
+        opacity: 0.7;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+
+    .o_business_date_value {
+        color: $o-main-navbar-text-color;
+        font-size: 0.95rem;
+    }
+}
+
+// Di layar sempit: sembunyikan agar tidak menumpuk breadcrumb.
+@include media-breakpoint-down(lg) {
+    .o_business_date {
+        display: none;
+    }
+}

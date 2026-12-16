@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel.BusinessDate">
+        <div class="o_business_date" t-att-title="label">
+            <span class="o_business_date_label">Hari Bisnis</span>
+            <strong class="o_business_date_value" t-esc="state.today"/>
+        </div>
+    </t>
+</templates>
