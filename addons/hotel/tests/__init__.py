@@ -22,3 +22,4 @@ from . import test_dp_payment
 from . import test_corporate
 from . import test_night_audit
 from . import test_late_checkout
+from . import test_cancel_checkout

@@ -477,6 +477,53 @@ class HotelReservation(models.Model):
                                  reservation.amount_due),
                              reservation.invoice_partner_id.display_name))
 
+    def action_reset_to_check_in(self):
+        """Batalkan Check-out: Check-out -> Check-in (kembali menginap).
+
+        Tolak bila:
+        - reservasi sudah punya invoice (tagihan harus dibatalkan dulu
+          di Akuntansi agar tidak ada piutang yatim), atau
+        - kamar fisiknya sudah dihuni/dipesan reservasi lain yang
+          tumpang tindih pada rentang tanggal menginap.
+
+        Denda late check-out yang sudah masuk folio TIDAK dihapus
+        otomatis — petugas menghapus baris folio manual bila perlu.
+        """
+        self._assert_state(('checked_out',), 'Batalkan Check-out')
+        for reservation in self:
+            if reservation.invoice_ids.filtered(
+                    lambda m: m.state != 'cancel'):
+                raise ValidationError(
+                    'Tidak bisa membatalkan check-out: reservasi ini '
+                    'sudah punya invoice. Batalkan dulu invoice di '
+                    'menu Akuntansi, lalu ulangi.')
+            # Kamar sudah dihuni reservasi lain yang tumpang tindih?
+            # (pengaman data anomali; alur normal sudah dicegah R34)
+            if reservation.room_id:
+                overlaps = self.search([
+                    ('id', '!=', reservation.id),
+                    ('room_id', '=', reservation.room_id.id),
+                    ('state', 'in', ['confirmed', 'check_in']),
+                    ('check_in', '<', reservation.check_out),
+                    ('check_out', '>', reservation.check_in),
+                ], limit=1)
+                if overlaps:
+                    raise ValidationError(
+                        'Tidak bisa membatalkan check-out: kamar %s sudah '
+                        'dipakai reservasi %s.' % (
+                            reservation.room_id.display_name,
+                            ', '.join(overlaps.mapped('display_name'))))
+        self.write({
+            'state': 'check_in',
+            'checkout_uid': False,
+            'checkout_date': False,
+        })
+        self.mapped('room_id').write({'room_status': 'occupied'})
+        for reservation in self:
+            reservation.message_post(
+                body='Check-out dibatalkan oleh %s — reservasi kembali '
+                     'ke status Check-in.' % self.env.user.name)
+
     def _late_checkout_info(self, checkout_now=None):
         """Hitung denda late check-out: (persen, tarif malam terakhir)
         atau None bila tidak telat. Telat dihitung dari momen check-out

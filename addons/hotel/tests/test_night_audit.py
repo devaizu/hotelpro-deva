@@ -103,7 +103,8 @@ class TestDefaultCheckInHariBisnis(TestNightAuditBase):
 
     def test_default_sebelum_audit_adalah_hari_ini(self):
         """Bila belum ada night audit, default check-in = hari kalender."""
-        default = self.Reservation._default_check_in_date()
+        default = self.Reservation.with_company(
+            self.company)._default_check_in_date()
         self.assertEqual(default, date.today())
 
     def test_default_setelah_audit_adalah_hari_bisnis(self):
@@ -112,7 +113,8 @@ class TestDefaultCheckInHariBisnis(TestNightAuditBase):
         self._new_audit(D_SENIN).action_close()
         self._new_audit(D_SELASA).action_close()
         self.assertEqual(self.company.hotel_audit_date, D_SELASA)
-        default = self.Reservation._default_check_in_date()
+        default = self.Reservation.with_company(
+            self.company)._default_check_in_date()
         self.assertEqual(default, D_RABU)
 
     def test_hotel_business_date_method(self):

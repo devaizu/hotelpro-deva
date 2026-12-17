@@ -16,6 +16,9 @@
                             class="btn-primary" invisible="state != 'confirmed'"/>
                     <button name="action_check_out" type="object" string="Check-out"
                             class="btn-primary" invisible="state != 'check_in'"/>
+                    <button name="action_reset_to_check_in" type="object"
+                            string="Batalkan Check-out"
+                            invisible="state != 'checked_out'"/>
                     <button name="action_cancel" type="object" string="Batal"
                             invisible="state not in ('pending', 'confirmed')"/>
                     <button name="action_no_show" type="object" string="No-show"
@@ -140,7 +143,7 @@
                         </page>
                     </notebook>
                 </sheet>
-                <div class="oe_chatter"/>
+                <chatter class="d-print-none"/>
             </form>
         </field>
     </record>
