@@ -86,7 +86,9 @@ class TestLateCheckoutBase(TransactionCase):
 
     @classmethod
     def _checkout(cls, when):
-        cls.res.action_check_out(when)
+        # tz='UTC': momen uji dirancang dalam UTC sehingga konversi
+        # zona waktu di _late_checkout_info tidak menggeser angka.
+        cls.res.with_context(tz='UTC').action_check_out(when)
         return cls.res
 
 

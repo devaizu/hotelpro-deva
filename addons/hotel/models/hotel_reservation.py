@@ -462,16 +462,20 @@ class HotelReservation(models.Model):
         self.ensure_one()
         if checkout_now is None:
             checkout_now = fields.Datetime.now()
-        # Jam check-out perusahaan dipakai apa adanya (jam hotel);
-        # dibandingkan dengan waktu server UTC — sama seperti jam
-        # dinding yang dipakai resepsionis di instance ini.
+        # Jam check-out perusahaan adalah jam hotel (lokal). Waktu
+        # server UTC dikonversi ke zona waktu user dulu, lalu
+        # dibandingkan dengan momen check-out seharusnya — tanpa ini,
+        # tamu yang checkout 15:08 WIB (= 08:08 UTC) tidak dianggap
+        # telat terhadap jam batas 12.00.
         checkout_hour = self.company_id.hotel_checkout_hour or 12.0
         check_out_date = fields.Date.to_date(self.check_out)
         due_moment = datetime.datetime.combine(
             check_out_date,
             datetime.time(int(checkout_hour),
                           int(round((checkout_hour % 1) * 60))))
-        late = checkout_now - due_moment
+        now_local = fields.Datetime.context_timestamp(
+            self, checkout_now).replace(tzinfo=None)
+        late = now_local - due_moment
         if late.total_seconds() <= 0:
             return None
         hours = late.total_seconds() / 3600.0
