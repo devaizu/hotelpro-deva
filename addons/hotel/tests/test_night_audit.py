@@ -298,6 +298,40 @@ class TestNoShowCharge(TestNightAuditBase):
             self._new_audit(D_SELASA).action_close()
 
 
+class TestRiwayatTransaksi(TestNightAuditBase):
+    """Data change history: siapa & kapan check-in/check-out."""
+
+    def test_checkin_merekam_user_dan_waktu(self):
+        user = self.env['res.users'].create({
+            'name': 'Resepsionis Riwayat 2',
+            'login': 'resepsionis_riwayat_2',
+            'email': 'resepsionis.riwayat@hotel.local',
+            'company_id': self.company.id,
+            'company_ids': [(6, 0, [self.company.id])],
+            'groups_id': [(6, 0, [
+                self.env.ref('hotel.group_reception').id,
+                self.env.ref('base.group_user').id,
+            ])],
+        })
+        res2 = self.Reservation.create({
+            'partner_id': self.tamu.id,
+            'room_type_id': self.deluxe.id,
+            'rate_plan_id': self.plan.id,
+            'check_in': D_SELASA,
+            'check_out': D_RABU,
+            'adults': 1,
+            'company_id': self.company.id,
+        })
+        res2.action_confirm()
+        res2.with_user(user).write({'room_id': self.rooms[1].id})
+        res2.with_user(user).action_check_in()
+        self.assertEqual(res2.checkin_uid, user)
+        self.assertTrue(res2.checkin_date)
+        res2.with_user(user).action_check_out(CHECKOUT_JAM_10)
+        self.assertEqual(res2.checkout_uid, user)
+        self.assertTrue(res2.checkout_date)
+
+
 class TestSnapshotKpi(TestNightAuditBase):
     """Langkah 5 Tutup Hari: snapshot statistik = hitungan manual."""
 

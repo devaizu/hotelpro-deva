@@ -45,8 +45,10 @@ class HotelReservation(models.Model):
         'hotel.room', string='Kamar Fisik', ondelete='restrict',
         help='Boleh kosong sampai check-in. Wajib sudah ditetapkan '
              'paling lambat saat check-in.')
-    check_in = fields.Date(string='Check-in', required=True)
-    check_out = fields.Date(string='Check-out', required=True)
+    check_in = fields.Date(
+        string='Check-in', required=True, tracking=True)
+    check_out = fields.Date(
+        string='Check-out', required=True, tracking=True)
     adults = fields.Integer(string='Dewasa', required=True, default=1)
     children = fields.Integer(string='Anak', default=0)
     children_below_6 = fields.Integer(
@@ -68,6 +70,7 @@ class HotelReservation(models.Model):
         required=True,
         default='pending',
         copy=False,
+        tracking=True,
     )
     night_ids = fields.One2many(
         'hotel.reservation.night', 'reservation_id', string='Rincian Malam')
@@ -419,7 +422,11 @@ class HotelReservation(models.Model):
             if not reservation.room_id:
                 raise ValidationError(
                     'Kamar fisik wajib ditetapkan sebelum check-in.')
-        self.write({'state': 'check_in'})
+        self.write({
+            'state': 'check_in',
+            'checkin_uid': self.env.user.id,
+            'checkin_date': fields.Datetime.now(),
+        })
         self.mapped('room_id').write({
             'room_status': 'occupied',
         })
@@ -442,7 +449,11 @@ class HotelReservation(models.Model):
         # checked_out — R37 hanya mengizinkan charge di reservasi terbuka.
         for reservation in self:
             reservation._apply_late_checkout_charge(checkout_now)
-        self.write({'state': 'checked_out'})
+        self.write({
+            'state': 'checked_out',
+            'checkout_uid': self.env.user.id,
+            'checkout_date': fields.Datetime.now(),
+        })
         self.mapped('room_id').write({
             'housekeeping_status': 'dirty',
         })
@@ -565,6 +576,20 @@ class HotelReservation(models.Model):
         string='Invoice',
         copy=False,
         help='Invoice yang dibuat dari folio reservasi ini.')
+
+    # Riwayat transaksi (data change history)
+    checkin_uid = fields.Many2one(
+        'res.users', string='Diproses Check-in oleh',
+        readonly=True, copy=False,
+        help='User yang menekan tombol Check-in.')
+    checkin_date = fields.Datetime(
+        string='Waktu Check-in', readonly=True, copy=False)
+    checkout_uid = fields.Many2one(
+        'res.users', string='Diproses Check-out oleh',
+        readonly=True, copy=False,
+        help='User yang menekan tombol Check-out.')
+    checkout_date = fields.Datetime(
+        string='Waktu Check-out', readonly=True, copy=False)
 
     # ---------------------------------------------------------------
     # DP, pembayaran & rekonsiliasi (Pertemuan 5, fase 1)
